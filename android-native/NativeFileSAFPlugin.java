@@ -1,0 +1,306 @@
+package pl.robertskot.ewidencjaczasupracy;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+
+import androidx.activity.result.ActivityResult;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+@CapacitorPlugin(name = "NativeFileSAF")
+public class NativeFileSAFPlugin extends Plugin {
+
+    private File pendingTempFile = null;
+
+    @PluginMethod
+    public void openDocument(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
+
+        JSArray mimeTypesArr = call.getArray("mimeTypes");
+        if (mimeTypesArr != null && mimeTypesArr.length() > 0) {
+            try {
+                String[] mimes = new String[mimeTypesArr.length()];
+                for (int i = 0; i < mimeTypesArr.length(); i++) {
+                    mimes[i] = mimeTypesArr.getString(i);
+                }
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+            } catch (Exception ignored) {}
+        }
+
+        startActivityForResult(call, intent, "handleOpenResult");
+    }
+
+    @ActivityCallback
+    private void handleOpenResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            JSObject ret = new JSObject();
+            ret.put("cancelled", true);
+            call.resolve(ret);
+            return;
+        }
+
+        Uri uri = result.getData().getData();
+        if (uri == null) {
+            JSObject ret = new JSObject();
+            ret.put("cancelled", true);
+            call.resolve(ret);
+            return;
+        }
+
+        try {
+            int takeFlags = result.getData().getFlags() &
+                (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (takeFlags == 0) {
+                takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            }
+            getContext().getContentResolver().takePersistableUriPermission(uri, takeFlags);
+        } catch (Exception ignored) {}
+
+        try {
+            InputStream is = getContext().getContentResolver().openInputStream(uri);
+            if (is == null) {
+                call.reject("Nie mozna otworzyc strumienia pliku");
+                return;
+            }
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] data = new byte[16384];
+            int nRead;
+            while ((nRead = is.read(data, 0, data.length)) != -1) {
+                buffer.write(data, 0, nRead);
+            }
+            is.close();
+
+            String b64 = Base64.encodeToString(buffer.toByteArray(), Base64.NO_WRAP);
+            String displayName = queryDisplayName(uri);
+
+            JSObject ret = new JSObject();
+            ret.put("cancelled", false);
+            ret.put("uri", uri.toString());
+            ret.put("name", displayName);
+            ret.put("base64", b64);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Blad odczytu pliku: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void writeUri(PluginCall call) {
+        String uriStr = call.getString("uri");
+        String b64 = call.getString("base64");
+        if (uriStr == null || b64 == null) {
+            call.reject("Brak uri lub danych base64");
+            return;
+        }
+
+        try {
+            Uri uri = Uri.parse(uriStr);
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+
+            boolean written = false;
+            try (ParcelFileDescriptor pfd = getContext().getContentResolver().openFileDescriptor(uri, "rwt")) {
+                if (pfd != null) {
+                    try (FileOutputStream fos = new FileOutputStream(pfd.getFileDescriptor())) {
+                        fos.write(bytes);
+                        fos.getChannel().truncate(bytes.length);
+                        fos.flush();
+                        written = true;
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            if (!written) {
+                try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+                    if (os != null) {
+                        os.write(bytes);
+                        os.flush();
+                        written = true;
+                    }
+                }
+            }
+
+            if (!written) {
+                call.reject("Plik jest tylko do odczytu — wybierz lokalizacje zapisu");
+                return;
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            ret.put("uri", uriStr);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Blad nadpisywania pliku: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void createDocument(PluginCall call) {
+        try {
+            String fileName = call.getString("fileName", "EwidencjaCzasuPracy.xlsx");
+            String mimeType = call.getString("mimeType", "application/octet-stream");
+            String b64 = call.getString("base64");
+            if (b64 == null || b64.isEmpty()) {
+                call.reject("Brak danych pliku");
+                return;
+            }
+
+            if (this.pendingTempFile != null && this.pendingTempFile.exists()) {
+                this.pendingTempFile.delete();
+            }
+
+            File tempFile = File.createTempFile("saf_export_", ".tmp", getContext().getCacheDir());
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                fos.write(bytes);
+                fos.flush();
+            }
+            this.pendingTempFile = tempFile;
+
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mimeType);
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
+            intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            );
+
+            startActivityForResult(call, intent, "handleCreateResult");
+        } catch (Throwable e) {
+            if (this.pendingTempFile != null && this.pendingTempFile.exists()) {
+                this.pendingTempFile.delete();
+                this.pendingTempFile = null;
+            }
+            call.reject("Blad przygotowania pliku do zapisu: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void handleCreateResult(PluginCall call, ActivityResult result) {
+        File tempFile = this.pendingTempFile;
+        this.pendingTempFile = null;
+
+        try {
+            if (call == null) return;
+
+            if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                JSObject ret = new JSObject();
+                ret.put("cancelled", true);
+                call.resolve(ret);
+                return;
+            }
+
+            Uri uri = result.getData().getData();
+            if (uri == null) {
+                JSObject ret = new JSObject();
+                ret.put("cancelled", true);
+                call.resolve(ret);
+                return;
+            }
+
+            if (tempFile == null || !tempFile.exists()) {
+                call.reject("Brak tymczasowego pliku z danymi do zapisu");
+                return;
+            }
+
+            try {
+                getContext().getContentResolver().takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                );
+            } catch (Exception ignored) {}
+
+            try (InputStream is = new FileInputStream(tempFile);
+                 OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+                if (os == null) {
+                    call.reject("Nie mozna zapisac w wybranej lokalizacji");
+                    return;
+                }
+                byte[] buf = new byte[16384];
+                int nRead;
+                while ((nRead = is.read(buf)) != -1) {
+                    os.write(buf, 0, nRead);
+                }
+                os.flush();
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("cancelled", false);
+            ret.put("uri", uri.toString());
+            ret.put("name", queryDisplayName(uri));
+            call.resolve(ret);
+        } catch (Throwable e) {
+            if (call != null) {
+                call.reject("Blad zapisu pliku: " + e.getMessage());
+            }
+        } finally {
+            if (tempFile != null && tempFile.exists()) {
+                tempFile.delete();
+            }
+        }
+    }
+
+    @PluginMethod
+    public void exitApp(PluginCall call) {
+        try {
+            Activity activity = getActivity();
+            JSObject ret = new JSObject();
+            ret.put("closing", true);
+            call.resolve(ret);
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    try {
+                        activity.finishAffinity();
+                    } catch (Exception ignored) {
+                        activity.finish();
+                    }
+                });
+            }
+        } catch (Throwable e) {
+            call.reject("Blad zamykania aplikacji: " + e.getMessage());
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        String result = "EwidencjaCzasuPracy.xlsx";
+        try (Cursor cursor = getContext().getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String name = cursor.getString(idx);
+                    if (name != null && !name.isEmpty()) {
+                        result = name;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return result;
+    }
+}
