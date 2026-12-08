@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.13" />
+  <meta name="app-version" content="1.4.15" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -701,7 +701,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.13</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.15</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -2948,7 +2948,7 @@
 
       // Title banner: light blue fill, black text
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
+      doc.setFontSize(11.5);
       doc.setFillColor(186, 230, 253);
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.3);
@@ -2957,9 +2957,9 @@
       doc.setTextColor(0, 0, 0);
       doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PO GODZ. ${sched.endStr} ORAZ ZGLOSZONYM WCZESNIEJSZYM STARTEM`), startX + 3, 16);
 
-      // Subtitle bar: smaller courier font so employee, period, start, norm and rounding stay inside page width
+      // Subtitle bar: compact monospace font so long employee/rounding text never overflows page width
       doc.setFont('courier', 'normal');
-      doc.setFontSize(6.6);
+      doc.setFontSize(5.5);
       doc.setFillColor(248, 250, 252);
       doc.rect(startX, 21.5, 277, 6.5, 'F');
       doc.rect(startX, 21.5, 277, 6.5, 'S');
@@ -2967,7 +2967,7 @@
       const subtitleLine = stripPlDiacritics(
         `${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Okres: ${mName} ${appState.year} | Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Data: ${new Date().toLocaleDateString('pl-PL')}`
       );
-      doc.text(subtitleLine, startX + 2.5, 25.6, { maxWidth: 272 });
+      doc.text(subtitleLine.slice(0, 118), startX + 2, 25.5);
 
       const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), `Przed ${sched.startStr}`, `Po ${sched.endStr}`, 'Razem', 'Uwagi'];
       const colWidths = [11, 24, 15, 34, 34, 24, 24, 24, 87];
@@ -3371,59 +3371,61 @@
       doc.setFontSize(11.5);
       doc.setFillColor(186, 230, 253);
       doc.setDrawColor(100, 116, 139);
-      doc.setLineWidth(0.3);
-      doc.rect(startX, 8, 277, 11.5, 'F');
-      doc.rect(startX, 8, 277, 11.5, 'S');
+      doc.setLineWidth(0.25);
+      doc.rect(startX, 8, 277, 11.5, 'FD');
       doc.setTextColor(0, 0, 0);
-      doc.text(stripPlDiacritics(`RAPORT MIESIECZNY - ${mName.toUpperCase()} ${appState.year}`), startX + 2.5, 15);
+      doc.text(stripPlDiacritics(`RAPORT MIESIECZNY - ${String(mName || '').toUpperCase()} ${appState.year}`), startX + 2.5, 15);
 
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(6.2);
       doc.setFillColor(248, 250, 252);
-      doc.rect(startX, 20, 277, 5.8, 'F');
-      doc.rect(startX, 20, 277, 5.8, 'S');
+      doc.rect(startX, 20, 277, 5.8, 'FD');
       doc.setTextColor(0, 0, 0);
-      doc.text(
-        stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Praca: ${minsToHHMM(summary.totalWorkedMins)}/${minsToHHMM(summary.nominalMins)} | Do odrob.: ${minsToHHMM(summary.monthToMakeUpMins)} | Bilans: ${minsToHHMM(summary.monthBalanceMins, true)}`),
-        startX + 2.5,
-        23.8
+      const monthInfo = stripPlDiacritics(
+        `${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Praca: ${minsToHHMM(summary.totalWorkedMins)}/${minsToHHMM(summary.nominalMins)} | Do odrob.: ${minsToHHMM(summary.monthToMakeUpMins)} | Bilans: ${minsToHHMM(summary.monthBalanceMins, true)}`
       );
+      doc.text(monthInfo.slice(0, 115), startX + 2, 23.8);
 
       const headers = ['Data', 'Dzien', 'Typ', 'Status', 'Wcz.', 'Wej.', 'Wyj.', 'Ef.Wej.', 'Ef.Wyj.', 'Czas', 'Do odr.', 'Week/Nadg', `Po ${sched.endHour}`, 'Uwagi'];
       const colW = [22, 11, 16, 34, 10, 13, 13, 14, 14, 15, 15, 18, 14, 68];
       let y = 27;
 
-      // Table header row: light blue (#BAE6FD), black bold text
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.4);
-      doc.setDrawColor(100, 116, 139);
-      doc.setLineWidth(0.25);
-      let x = startX;
-      headers.forEach((h, i) => {
+      const drawHeader = (posY) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.4);
         doc.setFillColor(186, 230, 253);
-        doc.rect(x, y, colW[i], 6, 'F');
-        doc.rect(x, y, colW[i], 6, 'S');
         doc.setTextColor(0, 0, 0);
-        doc.text(String(h || ''), x + 1, y + 4);
-        x += colW[i];
-      });
-      y += 6;
-
-      doc.setFont('helvetica', 'normal');
-      rows.forEach((r, idx) => {
-        if (y > 194) {
-          doc.addPage();
-          y = 12;
+        let hx = startX;
+        for (let i = 0; i < headers.length; i++) {
+          doc.rect(hx, posY, colW[i], 6, 'FD');
+          doc.text(String(headers[i] || ''), hx + 1, posY + 4);
+          hx += colW[i];
         }
+        return posY + 6;
+      };
+
+      y = drawHeader(y);
+
+      const safeRows = Array.isArray(rows) ? rows : [];
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      doc.setTextColor(0, 0, 0);
+
+      for (let idx = 0; idx < safeRows.length; idx++) {
+        if (y > 192) {
+          doc.addPage();
+          y = drawHeader(10);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(0, 0, 0);
+        }
+        const r = safeRows[idx];
         const m = calcDayMetrics(r);
         const isHoliday = r.dayType === 'Swieto' || r.dayType === 'Święto';
         const isWeekend = r.dayType === 'Weekend';
         const hasMakeUp = m.toMakeUpMins > 0;
         const hasExtra = m.overtimeOrWeekendMins > 0 || m.after16Mins > 0;
-
-        let baseRgb = idx % 2 === 1 ? [248, 250, 252] : [255, 255, 255];
-        if (isHoliday) baseRgb = [254, 226, 226];
-        else if (isWeekend) baseRgb = [241, 245, 249];
+        const rowBg = isHoliday ? [254, 226, 226] : (isWeekend ? [241, 245, 249] : (idx % 2 === 1 ? [248, 250, 252] : [255, 255, 255]));
 
         const vals = [
           r.dateStr,
@@ -3441,27 +3443,21 @@
           minsToHHMM(m.after16Mins),
           stripPlDiacritics(r.notes || '')
         ];
-        x = startX;
-        doc.setFontSize(7.2);
-        vals.forEach((v, cIdx) => {
-          let cellRgb = baseRgb;
-          if (cIdx === 9 && m.workMins > 0 && !isHoliday && !isWeekend) {
-            cellRgb = [236, 253, 245];
-          } else if (cIdx === 10 && hasMakeUp) {
-            cellRgb = [254, 243, 199];
-          } else if ((cIdx === 11 || cIdx === 12) && hasExtra) {
-            cellRgb = [239, 246, 255];
-          }
 
-          doc.setFillColor(cellRgb[0], cellRgb[1], cellRgb[2]);
-          doc.rect(x, y, colW[cIdx], 5.3, 'F');
-          doc.rect(x, y, colW[cIdx], 5.3, 'S');
-          doc.setTextColor(0, 0, 0);
-          doc.text(String(v || '').slice(0, cIdx === 13 ? 44 : 18), x + 1, y + 3.7);
+        let x = startX;
+        for (let cIdx = 0; cIdx < vals.length; cIdx++) {
+          let bg = rowBg;
+          if (cIdx === 9 && m.workMins > 0 && !isHoliday && !isWeekend) bg = [236, 253, 245];
+          else if (cIdx === 10 && hasMakeUp) bg = [254, 243, 199];
+          else if ((cIdx === 11 || cIdx === 12) && hasExtra) bg = [239, 246, 255];
+
+          doc.setFillColor(bg[0], bg[1], bg[2]);
+          doc.rect(x, y, colW[cIdx], 5.3, 'FD');
+          doc.text(String(vals[cIdx] || '').slice(0, cIdx === 13 ? 44 : 18), x + 1, y + 3.7);
           x += colW[cIdx];
-        });
+        }
         y += 5.3;
-      });
+      }
 
       if (y > 192) {
         doc.addPage();
@@ -3475,25 +3471,21 @@
         minsToHHMM(summary.sumAfter16Mins),
         ''
       ];
-      x = startX;
+      let x = startX;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
-      sumVals.forEach((v, cIdx) => {
-        if (cIdx === 9) {
-          doc.setFillColor(220, 252, 231);
-        } else if (cIdx === 10 && summary.sumColL > 0) {
-          doc.setFillColor(254, 243, 199);
-        } else if ((cIdx === 11 || cIdx === 12) && (summary.sumColM > 0 || summary.sumAfter16Mins > 0)) {
-          doc.setFillColor(219, 234, 254);
-        } else {
-          doc.setFillColor(219, 234, 254);
-        }
-        doc.rect(x, y, colW[cIdx], 6, 'F');
-        doc.rect(x, y, colW[cIdx], 6, 'S');
-        doc.setTextColor(0, 0, 0);
-        doc.text(String(v || ''), x + 1, y + 4);
+      doc.setTextColor(0, 0, 0);
+      for (let cIdx = 0; cIdx < sumVals.length; cIdx++) {
+        let bg = [219, 234, 254];
+        if (cIdx === 9) bg = [220, 252, 231];
+        else if (cIdx === 10 && summary.sumColL > 0) bg = [254, 243, 199];
+        else if ((cIdx === 11 || cIdx === 12) && (summary.sumColM > 0 || summary.sumAfter16Mins > 0)) bg = [219, 234, 254];
+
+        doc.setFillColor(bg[0], bg[1], bg[2]);
+        doc.rect(x, y, colW[cIdx], 6, 'FD');
+        doc.text(String(sumVals[cIdx] || ''), x + 1, y + 4);
         x += colW[cIdx];
-      });
+      }
 
       doc.setFont('helvetica', 'normal');
       const saved = await saveJsPdfDoc(doc, fileName);
@@ -4208,7 +4200,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.13';
+    const APP_VERSION = '1.4.15';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
