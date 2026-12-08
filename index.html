@@ -1,0 +1,4373 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B57D0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>EWIDENCJA CZASU PRACY</title>
+  <meta name="app-version" content="1.4.11" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <script src="./vendor/tailwindcss.js"></script>
+  <script src="./vendor/xlsx.bundle.js"></script>
+  <script src="./vendor/jspdf.umd.min.js"></script>
+  <script src="./vendor/html2pdf.bundle.min.js"></script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #F6F8FC;
+      color: #1F1F1F;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="time"] {
+      appearance: none;
+      -webkit-appearance: none;
+      min-height: 44px;
+    }
+    .sheet-tab-active {
+      background-color: #0B57D0;
+      color: #FFFFFF;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(11, 87, 208, 0.25);
+    }
+    .sheet-tab-inactive {
+      background-color: #FFFFFF;
+      color: #444746;
+      border: 1px solid #DCE3F0;
+    }
+    .subtab-active {
+      background-color: #D3E3FD;
+      color: #041E49;
+      font-weight: 700;
+    }
+    .subtab-inactive {
+      background-color: transparent;
+      color: #444746;
+    }
+    .excel-table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 16px;
+      border: 1px solid #DCE3F0;
+      background: #FFFFFF;
+    }
+    .excel-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .excel-table th {
+      background-color: #EDF2FA;
+      color: #041E49;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-bottom: 1px solid #C7D4EA;
+      border-right: 1px solid #E1E7F0;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      text-align: left;
+    }
+    .excel-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid #EEF2F8;
+      border-right: 1px solid #F1F4F9;
+      vertical-align: middle;
+    }
+    .sticky-col-1 {
+      position: sticky;
+      left: 0;
+      z-index: 4;
+      background-color: inherit;
+    }
+    .sticky-col-2 {
+      position: sticky;
+      left: 72px;
+      z-index: 4;
+      background-color: inherit;
+      border-right: 2px solid #D3E3FD !important;
+    }
+    .excel-table th.sticky-col-1,
+    .excel-table th.sticky-col-2 {
+      z-index: 6;
+      background-color: #EDF2FA;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast { animation: fadeSlideUp 0.2s ease-out forwards; }
+
+    /* DARK MODE OVERRIDES */
+    html.dark-mode body {
+      background-color: #0F172A;
+      color: #F1F5F9;
+    }
+    html.dark-mode header {
+      background-color: rgba(15, 23, 42, 0.95) !important;
+      border-bottom-color: #1E293B !important;
+    }
+    html.dark-mode nav.fixed.bottom-0 {
+      background-color: rgba(15, 23, 42, 0.96) !important;
+      border-top-color: #1E293B !important;
+    }
+    html.dark-mode h1,
+    html.dark-mode h2,
+    html.dark-mode h3,
+    html.dark-mode .text-\[\#1F1F1F\],
+    html.dark-mode .text-\[\#041E49\] {
+      color: #F8FAFC !important;
+    }
+    html.dark-mode .text-\[\#444746\],
+    html.dark-mode .text-slate-700 {
+      color: #CBD5E1 !important;
+    }
+    html.dark-mode .bg-white,
+    html.dark-mode .bg-slate-50,
+    html.dark-mode .bg-slate-50\/90 {
+      background-color: #1E293B !important;
+      border-color: #334155 !important;
+      color: #F1F5F9 !important;
+    }
+    html.dark-mode .bg-\[\#F6F8FC\],
+    html.dark-mode .bg-\[\#F8FAFD\] {
+      background-color: #162032 !important;
+      border-color: #283548 !important;
+    }
+    html.dark-mode .bg-\[\#EDF2FA\],
+    html.dark-mode .bg-\[\#EDF2FA\]\/80,
+    html.dark-mode .bg-\[\#E8F0FE\] {
+      background-color: #1E3A5F !important;
+      border-color: #2B4C7E !important;
+      color: #DBEAFE !important;
+    }
+    html.dark-mode .bg-\[\#D3E3FD\],
+    html.dark-mode #yearBadge,
+    html.dark-mode .subtab-active {
+      background-color: #1D4ED8 !important;
+      color: #FFFFFF !important;
+    }
+    html.dark-mode .sheet-tab-inactive {
+      background-color: #1E293B !important;
+      border-color: #334155 !important;
+      color: #E2E8F0 !important;
+    }
+    html.dark-mode .border-\[\#DCE3F0\],
+    html.dark-mode .border-\[\#E1E7F0\],
+    html.dark-mode .border-\[\#EEF2F8\],
+    html.dark-mode .border-\[\#C7D4EA\],
+    html.dark-mode .border-slate-200 {
+      border-color: #334155 !important;
+    }
+    html.dark-mode input,
+    html.dark-mode select {
+      background-color: #0F172A !important;
+      color: #F8FAFC !important;
+      border-color: #334155 !important;
+      color-scheme: dark;
+    }
+    html.dark-mode .excel-table-wrap {
+      background-color: #1E293B !important;
+      border-color: #334155 !important;
+    }
+    html.dark-mode .excel-table th {
+      background-color: #162032 !important;
+      color: #E2E8F0 !important;
+      border-bottom-color: #334155 !important;
+      border-right-color: #283548 !important;
+    }
+    html.dark-mode .excel-table td {
+      border-bottom-color: #283548 !important;
+      border-right-color: #1E293B !important;
+    }
+    html.dark-mode .sticky-col-1,
+    html.dark-mode .sticky-col-2 {
+      background-color: #1E293B !important;
+    }
+    html.dark-mode .excel-table th.sticky-col-1,
+    html.dark-mode .excel-table th.sticky-col-2 {
+      background-color: #162032 !important;
+    }
+    html.dark-mode .bg-blue-50\/40 {
+      background-color: rgba(30, 58, 138, 0.35) !important;
+    }
+    html.dark-mode .bg-rose-50\/40,
+    html.dark-mode .bg-rose-50\/50 {
+      background-color: rgba(136, 19, 55, 0.28) !important;
+      border-color: rgba(244, 63, 94, 0.35) !important;
+    }
+    html.dark-mode .bg-emerald-100 {
+      background-color: rgba(16, 185, 129, 0.22) !important;
+      color: #A7F3D0 !important;
+    }
+    html.dark-mode .bg-rose-100 {
+      background-color: rgba(244, 63, 94, 0.22) !important;
+      color: #FECDD3 !important;
+    }
+    html.dark-mode .bg-amber-100 {
+      background-color: rgba(245, 158, 11, 0.22) !important;
+      color: #FDE68A !important;
+    }
+    html.dark-mode .bg-slate-100,
+    html.dark-mode .bg-slate-200 {
+      background-color: #334155 !important;
+      color: #E2E8F0 !important;
+    }
+    html.dark-mode #todayBtn {
+      background-color: #78350F !important;
+      border-color: #B45309 !important;
+      color: #FEF3C7 !important;
+    }
+    html.dark-mode #todayBtn:hover {
+      background-color: #92400E !important;
+    }
+    html.dark-mode #reconnectBanner.banner-connected {
+      background-color: rgba(6, 78, 59, 0.35) !important;
+      border-color: rgba(16, 185, 129, 0.4) !important;
+    }
+    html.dark-mode #reconnectBanner.banner-connected #reconnectBannerText {
+      color: #A7F3D0 !important;
+    }
+    html.dark-mode #reconnectBanner:not(.banner-connected) {
+      background-color: rgba(120, 53, 15, 0.35) !important;
+      border-color: rgba(245, 158, 11, 0.4) !important;
+    }
+    html.dark-mode #reconnectBanner:not(.banner-connected) #reconnectBannerText {
+      color: #FDE68A !important;
+    }
+    html.dark-mode .clear-time-btn {
+      background-color: #7F1D1D !important;
+      color: #FECACA !important;
+      border-color: #991B1B !important;
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- TOP APP BAR -->
+  <header class="sticky top-0 z-30 bg-[#F6F8FC]/95 backdrop-blur-md border-b border-[#E1E7F0]">
+    <div class="max-w-4xl mx-auto px-3 pt-2.5 pb-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[#0B57D0] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+            ECP
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-[15px] font-bold tracking-tight text-[#1F1F1F] truncate">EWIDENCJA CZASU PRACY</h1>
+              <span id="yearBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#D3E3FD] text-[#041E49] shrink-0">2026</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-[#444746] truncate">
+              <span id="activeFileName" class="truncate">Wieloletni arkusz czasu pracy (.xlsx)</span>
+              <span id="unsavedDot" class="hidden w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Niezapisane zmiany"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="installPwaBtn" onclick="triggerPwaInstall()" class="hidden px-2.5 py-1.5 rounded-full bg-[#0B57D0] text-white text-xs font-semibold shadow-sm active:scale-95 transition">
+            📲 Zainstaluj
+          </button>
+          <button id="themeToggleBtn" type="button" onclick="toggleThemeMode()" class="w-8 h-8 rounded-full bg-white border border-[#DCE3F0] text-[#444746] flex items-center justify-center text-sm font-bold active:scale-95 transition" title="Przełącz motyw jasny / ciemny" aria-label="Przełącz motyw jasny / ciemny">
+            🌙
+          </button>
+          <button onclick="openHelpModal()" class="w-8 h-8 rounded-full bg-white border border-[#DCE3F0] text-[#444746] flex items-center justify-center text-sm font-bold active:scale-95 transition" title="Pomoc i instalacja">
+            ?
+          </button>
+        </div>
+      </div>
+
+      <!-- Direct Overwrite Reconnect / Connected Status Banner -->
+      <div id="reconnectBanner" class="hidden mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs">
+        <span id="reconnectBannerText" class="text-amber-900 font-medium truncate">Plik: <strong id="reconnectFileName"></strong> (wymaga odnowienia dostępu)</span>
+        <button id="reconnectActionBtn" onclick="reconnectFileHandle()" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold shrink-0">
+          Połącz teraz
+        </button>
+      </div>
+
+      <!-- App Update Available Banner -->
+      <div id="updateAvailableBanner" class="hidden mt-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+        <span class="text-emerald-950 font-medium truncate">🚀 Dostępna nowa wersja (<strong id="remoteVersionLabel"></strong>)!</span>
+        <button onclick="applyAppUpdate()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold shrink-0 shadow-2xs active:scale-95 transition">
+          Aktualizuj teraz
+        </button>
+      </div>
+    </div>
+
+    <!-- SHEET TABS BAR -->
+    <div id="tabsContainer" class="max-w-4xl mx-auto px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x"></div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-4xl mx-auto px-3 pt-3">
+
+    <!-- ANNUAL SUMMARY VIEW -->
+    <section id="annualSummaryView" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-[#041E49]">Podsumowanie Roczne (<span id="annualYearTitle">2026</span>)</h2>
+            <p class="text-xs text-[#444746]">Bilans urlopów i zestawienie wszystkich 12 miesięcy</p>
+          </div>
+          <span id="annualWorkDaysBadge" class="px-2.5 py-1 rounded-full bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold"></span>
+        </div>
+
+        <div id="annualKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      </div>
+
+      <!-- Leave Balance Card -->
+      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
+        <h3 class="text-sm font-bold text-[#041E49] mb-2.5">Bilans urlopów i nieobecności</h3>
+        <div class="excel-table-wrap">
+          <table class="excel-table">
+            <thead>
+              <tr>
+                <th>Rodzaj nieobecności</th>
+                <th class="text-right">Pula</th>
+                <th class="text-right">Wykorz.</th>
+                <th class="text-right">Pozostało</th>
+                <th>Uwagi</th>
+              </tr>
+            </thead>
+            <tbody id="leaveBalanceTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Breakdown Table -->
+      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
+        <h3 class="text-sm font-bold text-[#041E49] mb-2.5">Zestawienie miesięczne</h3>
+        <div class="excel-table-wrap">
+          <table class="excel-table">
+            <thead>
+              <tr>
+                <th class="sticky-col-1">Miesiąc</th>
+                <th class="text-right">Dni rob.</th>
+                <th class="text-right">Nominał</th>
+                <th class="text-right">Praca rob.</th>
+                <th class="text-right">Weekendy</th>
+                <th class="text-right">Łącznie</th>
+                <th class="text-right">Do odrob.</th>
+                <th class="text-right">Bilans</th>
+                <th class="text-right">Urlop wyp.</th>
+                <th class="text-right">Na żąd.</th>
+                <th class="text-right">Opieka</th>
+                <th class="text-right">Siła wyż.</th>
+                <th class="text-right">Bezpł.</th>
+                <th class="text-right">L4</th>
+              </tr>
+            </thead>
+            <tbody id="annualMonthsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Calculation Rules Card -->
+      <div id="rulesSummaryCard" class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs text-xs text-[#444746] space-y-1.5"></div>
+
+      <!-- Bottom Export Buttons: Annual Report (.xlsx / .pdf) -->
+      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
+        <div class="text-xs font-bold text-[#041E49] mb-2">Raport całoroczny (<span id="annualExportYearLabel">2026</span>) — zapisz plik:</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportAnnualReportExcel()" class="py-2.5 px-3 rounded-xl bg-[#E8F5E9] text-[#137333] border border-[#CEEAD6] text-xs font-bold text-center active:scale-95 transition">
+            📊 Raport roczny (.xlsx)
+          </button>
+          <button type="button" onclick="exportAnnualReportPdf()" class="py-2.5 px-3 rounded-xl bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-xs font-bold text-center active:scale-95 transition">
+            📄 Raport roczny (.pdf)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MONTH WORKSPACE VIEW -->
+    <section id="monthView" class="space-y-3">
+      <!-- Sub-navigation pills -->
+      <div id="subTabsBar" class="bg-white p-1 rounded-2xl border border-[#DCE3F0] grid grid-cols-3 gap-1 shadow-2xs">
+        <button data-subview="cards" onclick="switchSubView('cards')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-active">
+          📱 Dni (Karty)
+        </button>
+        <button data-subview="summary" onclick="switchSubView('summary')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-inactive">
+          📊 Podsum. i Wykaz
+        </button>
+        <button data-subview="table" onclick="switchSubView('table')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-inactive">
+          📋 Tabela
+        </button>
+      </div>
+
+      <!-- Compact Month Header Strip -->
+      <div id="monthQuickStrip" class="bg-white rounded-2xl px-3.5 py-2.5 border border-[#DCE3F0] flex items-center justify-between gap-2 text-xs"></div>
+
+      <!-- Active Rounding Rule Info Strip (non-clickable) -->
+      <div id="roundingStatusStrip" class="bg-[#EDF2FA]/80 rounded-xl px-3 py-1.5 border border-[#DCE3F0] flex items-center justify-between gap-2 text-[11px] text-[#041E49] select-none"></div>
+
+      <!-- SUBVIEW 1: MOBILE DAY CARDS -->
+      <div id="cardsSubView" class="space-y-2.5"></div>
+
+      <!-- SUBVIEW 2: MONTH SUMMARY (R5:R22) + AFTER 16:00 REPORT -->
+      <div id="summarySubView" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
+          <h3 id="monthSummaryHeading" class="text-sm font-bold text-[#041E49] mb-2.5">Podsumowanie miesiąca</h3>
+          <div class="excel-table-wrap">
+            <table class="excel-table">
+              <thead>
+                <tr>
+                  <th>Wskaźnik</th>
+                  <th class="text-right">Wartość</th>
+                </tr>
+              </thead>
+              <tbody id="monthStatsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Dedicated Exportable Report Table: After 16:00 & Early Start -->
+        <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 id="after16Heading" class="text-sm font-bold text-[#041E49]">Wykaz dni z pracą po godz. 16:00 oraz zgłoszonym wcześniejszym startem</h3>
+              <p id="after16Subheading" class="text-[11px] text-[#444746]">Automatyczny wykaz z kolumną Wejście i eksportem</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="exportAfter16Excel()" class="px-3 py-1.5 rounded-xl bg-[#E8F5E9] text-[#137333] border border-[#CEEAD6] text-xs font-bold active:scale-95 transition">
+                📊 Excel (.xlsx)
+              </button>
+              <button onclick="exportAfter16Pdf()" class="px-3 py-1.5 rounded-xl bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-xs font-bold active:scale-95 transition">
+                📄 PDF (.pdf)
+              </button>
+            </div>
+          </div>
+
+          <div class="excel-table-wrap">
+            <table class="excel-table">
+              <thead>
+                <tr>
+                  <th>Lp.</th>
+                  <th>Data</th>
+                  <th>Dzień</th>
+                  <th id="thReportIn">Wejście (zaokr. 5m)</th>
+                  <th id="thReportOut">Wyjście (zaokr. 5m)</th>
+                  <th id="thReportBeforeStart" class="text-right">Przed 08:00</th>
+                  <th id="thReportAfterEnd" class="text-right">Po 16:00</th>
+                  <th class="text-right">Razem</th>
+                  <th>Uwagi</th>
+                </tr>
+              </thead>
+              <tbody id="after16Tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBVIEW 3: FULL EXCEL TABLE (A-O) -->
+      <div id="tableSubView" class="hidden">
+        <div class="excel-table-wrap">
+          <table class="excel-table">
+            <thead>
+              <tr>
+                <th class="sticky-col-1">Data</th>
+                <th class="sticky-col-2">Dzień</th>
+                <th>Rodzaj dnia</th>
+                <th>Status dnia</th>
+                <th>Wcześn. start?</th>
+                <th>Wejście (wpisz)</th>
+                <th>Wyjście (wpisz)</th>
+                <th id="thTableRegStart">Start reg. 08:00</th>
+                <th id="thTableIn">Wejście (zaokr. 5m)</th>
+                <th id="thTableOut">Wyjście (zaokr. 5m)</th>
+                <th class="text-right">Czas pracy</th>
+                <th class="text-right">Do odrobienia</th>
+                <th class="text-right">Week./Nadg.</th>
+                <th id="thTableAfterEnd" class="text-right">Po 16:00</th>
+                <th>Uwagi</th>
+              </tr>
+            </thead>
+            <tbody id="fullExcelTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bottom Export Buttons: Monthly Report (.xlsx / .pdf) -->
+      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
+        <div id="monthExportLabel" class="text-xs font-bold text-[#041E49] mb-2">Raport miesięczny — zapisz plik:</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportMonthReportExcel()" class="py-2.5 px-3 rounded-xl bg-[#E8F5E9] text-[#137333] border border-[#CEEAD6] text-xs font-bold text-center active:scale-95 transition">
+            📊 Raport miesiąca (.xlsx)
+          </button>
+          <button type="button" onclick="exportMonthReportPdf()" class="py-2.5 px-3 rounded-xl bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-xs font-bold text-center active:scale-95 transition">
+            📄 Raport miesiąca (.pdf)
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM ACTION BAR -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DCE3F0] px-3 py-2">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <button onclick="openExcelFile()" class="flex-1 py-2.5 px-3 rounded-xl bg-[#EDF2FA] text-[#041E49] text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+        <span>📂</span>
+        <span>Otwórz plik</span>
+      </button>
+
+      <button onclick="overwriteOrSaveExcel()" class="flex-1 py-2.5 px-3 rounded-xl bg-[#0B57D0] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
+        <span>💾</span>
+        <span id="saveBtnLabel">Zapisz .xlsx</span>
+      </button>
+
+      <button id="todayBtn" type="button" onclick="jumpToToday()" class="py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold flex items-center justify-center gap-1 shadow-2xs active:scale-95 transition" title="Przejdź do dzisiejszego dnia">
+        <span>📅</span>
+        <span>Dziś</span>
+      </button>
+
+      <button onclick="toggleMoreModal(true)" class="py-2.5 px-3.5 rounded-xl bg-white border border-[#DCE3F0] text-[#1F1F1F] text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition">
+        <span>⋮</span>
+        <span>Więcej</span>
+      </button>
+    </div>
+  </nav>
+
+  <input type="file" id="fallbackFileInput" accept=".xlsx,.xls" class="hidden" onchange="handleFallbackFileSelect(event)" />
+
+  <!-- MORE OPTIONS BOTTOM SHEET -->
+  <div id="moreModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-end justify-center" onclick="if(event.target===this)toggleMoreModal(false)">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
+      <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
+
+      <!-- EMPLOYEE NAME SETTING CARD -->
+      <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
+        <div>
+          <label for="employeeNameInput" class="block text-xs font-bold text-[#041E49]">👤 Pracownik (imię i nazwisko)</label>
+          <div class="text-[11px] text-[#444746]">Dodawane do nazw plików Excel/PDF oraz widoczne wewnątrz raportów</div>
+        </div>
+        <input
+          type="text"
+          id="employeeNameInput"
+          placeholder="np. Jan Kowalski"
+          oninput="updateEmployeeName(this.value)"
+          class="w-full py-2 px-3 rounded-xl bg-white border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]"
+        />
+      </div>
+
+      <!-- WORK SCHEDULE & CONTRACT HOURS SETTING CARD -->
+      <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
+        <div>
+          <div class="text-xs font-bold text-[#041E49]">🕒 Harmonogram i wymiar etatu</div>
+          <div class="text-[11px] text-[#444746]">Domyślna godzina startu pracy oraz dobowy wymiar umowy (pełne godziny)</div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-[#E1E7F0]">
+          <div>
+            <label for="workStartHourSelect" class="block text-[10px] font-bold text-[#444746] mb-1">Godzina startu pracy</label>
+            <select id="workStartHourSelect" onchange="updateWorkStartHour(this.value)" class="w-full py-2 px-2 rounded-xl bg-white border border-[#DCE3F0] text-xs font-bold text-[#1F1F1F]">
+              <option value="0">00:00</option>
+              <option value="1">01:00</option>
+              <option value="2">02:00</option>
+              <option value="3">03:00</option>
+              <option value="4">04:00</option>
+              <option value="5">05:00</option>
+              <option value="6">06:00</option>
+              <option value="7">07:00</option>
+              <option value="8" selected>08:00 (standard)</option>
+              <option value="9">09:00</option>
+              <option value="10">10:00</option>
+              <option value="11">11:00</option>
+              <option value="12">12:00</option>
+              <option value="13">13:00</option>
+              <option value="14">14:00</option>
+              <option value="15">15:00</option>
+              <option value="16">16:00</option>
+              <option value="17">17:00</option>
+              <option value="18">18:00</option>
+              <option value="19">19:00</option>
+              <option value="20">20:00</option>
+              <option value="21">21:00</option>
+              <option value="22">22:00</option>
+              <option value="23">23:00</option>
+            </select>
+          </div>
+          <div>
+            <label for="contractDailyHoursSelect" class="block text-[10px] font-bold text-[#444746] mb-1">Wymiar czasu (umowa)</label>
+            <select id="contractDailyHoursSelect" onchange="updateContractDailyHours(this.value)" class="w-full py-2 px-2 rounded-xl bg-white border border-[#DCE3F0] text-xs font-bold text-[#1F1F1F]">
+              <option value="8" selected>Pełny etat – 8 godz. (8/8)</option>
+              <option value="7">7/8 etatu – 7 godz. (niepełnosprawność)</option>
+              <option value="6">3/4 etatu – 6 godz. (6/8)</option>
+              <option value="5">5/8 etatu – 5 godz. (5/8)</option>
+              <option value="4">1/2 etatu – 4 godz. (4/8)</option>
+              <option value="3">3/8 etatu – 3 godz. (3/8)</option>
+              <option value="2">1/4 etatu – 2 godz. (2/8)</option>
+              <option value="1">1/8 etatu – 1 godz. (1/8)</option>
+            </select>
+          </div>
+        </div>
+        <div id="workSchedulePreviewHint" class="text-[10px] text-[#0B57D0] font-medium bg-white/80 px-2.5 py-1.5 rounded-lg border border-[#E1E7F0]"></div>
+      </div>
+
+      <!-- VACATION QUOTA SETTING CARD -->
+      <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-[#041E49]">🏖️ Wymiar urlopu wypoczynkowego</div>
+          <div class="text-[11px] text-[#444746]">21 dni (< 10 lat stażu) lub 26 dni (≥ 10 lat stażu)</div>
+        </div>
+        <select id="vacationQuotaSelect" onchange="updateVacationQuota(this.value)" class="py-2 px-2.5 rounded-xl bg-white border border-[#DCE3F0] text-xs font-bold text-[#1F1F1F] shrink-0">
+          <option value="26">26 dni (≥ 10 lat)</option>
+          <option value="21">21 dni (< 10 lat)</option>
+        </select>
+      </div>
+
+      <!-- ROUNDING SETTINGS CARD -->
+      <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-[#041E49]">⏱️ Zaokrąglanie minut</div>
+            <div class="text-[11px] text-[#444746]">Włącz lub dostosuj interwał i sposób zaokrąglania</div>
+          </div>
+          <input type="checkbox" id="roundingEnabledToggle" onchange="updateRoundingSetting('enabled', this.checked)" class="w-5 h-5 accent-[#0B57D0]" />
+        </div>
+
+        <div id="roundingDetailsBox" class="grid grid-cols-2 gap-2 pt-1 border-t border-[#E1E7F0]">
+          <div>
+            <label class="block text-[10px] font-bold text-[#444746] mb-1">Sposób zaokrąglania</label>
+            <select id="roundingModeSelect" onchange="updateRoundingSetting('mode', this.value)" class="w-full py-2 px-2 rounded-xl bg-white border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]">
+              <option value="strict">Na niekorzyść (Wej. ↑ / Wyj. ↓)</option>
+              <option value="nearest">Do najbliższego interwału</option>
+              <option value="favor">Na korzyść (Wej. ↓ / Wyj. ↑)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-[#444746] mb-1">O ile minut (krok)</label>
+            <select id="roundingStepSelect" onchange="updateRoundingStepSelect(this.value)" class="w-full py-2 px-2 rounded-xl bg-white border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]">
+              <option value="1">1 min (dokładnie)</option>
+              <option value="5">Co 5 minut</option>
+              <option value="10">Co 10 minut</option>
+              <option value="15">Co 15 minut</option>
+              <option value="30">Co 30 minut</option>
+              <option value="custom">Własna wartość...</option>
+            </select>
+          </div>
+
+          <div id="customStepRow" class="hidden col-span-2 flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#DCE3F0]">
+            <label for="roundingCustomStepInput" class="text-[11px] font-semibold text-[#1F1F1F]">Podaj liczbę minut (1–60):</label>
+            <input type="number" id="roundingCustomStepInput" min="1" max="60" value="5" onchange="updateRoundingSetting('step', parseInt(this.value, 10) || 5)" class="w-20 py-1 px-2 rounded-lg border border-[#C7D4EA] text-xs font-bold text-center" />
+          </div>
+
+          <div id="roundingPreviewHint" class="col-span-2 text-[10px] text-[#0B57D0] font-medium bg-white/80 px-2.5 py-1.5 rounded-lg border border-[#E1E7F0]"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0]">
+        <div>
+          <div class="text-xs font-bold text-[#1F1F1F]">Auto-nadpisywanie pliku</div>
+          <div class="text-[11px] text-[#444746]">Zapisuj automatycznie w otwartym pliku po każdej zmianie</div>
+        </div>
+        <input type="checkbox" id="autoSaveToggle" onchange="toggleAutoSave(this.checked)" class="w-5 h-5 accent-[#0B57D0]" />
+      </div>
+
+      <button onclick="saveAsCopyExcel(); toggleMoreModal(false)" class="w-full py-3 px-4 rounded-2xl bg-[#EDF2FA] text-[#041E49] text-xs font-bold text-left flex items-center justify-between">
+        <span>📥 Zapisz kopię jako nowy plik (.xlsx)</span>
+        <span>→</span>
+      </button>
+
+      <button onclick="saveCurrentViewPdf(); toggleMoreModal(false)" class="w-full py-3 px-4 rounded-2xl bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-xs font-bold text-left flex items-center justify-between">
+        <span>📄 Zapisz bieżący widok jako PDF (.pdf)</span>
+        <span>→</span>
+      </button>
+
+      <div class="pt-1 border-t border-[#EEF2F8]">
+        <div class="text-[11px] font-bold text-[#444746] mb-1.5 px-1">Utwórz czysty arkusz wieloletni:</div>
+        <div class="flex items-center gap-2">
+          <input type="number" id="newTemplateYearInput" min="2020" max="2099" value="2026" class="w-24 py-2.5 px-3 rounded-xl border border-[#DCE3F0] text-xs font-bold text-center" />
+          <button onclick="createNewYearTemplate(event); toggleMoreModal(false)" class="flex-1 py-2.5 px-3 rounded-xl bg-[#0B57D0] text-white text-xs font-bold">
+            🗓️ Generuj nowy rok
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
+        <div class="text-[11px] text-[#444746]">
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.11</strong>
+        </div>
+        <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
+          🔄 Sprawdź aktualizacje
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="toggleMoreModal(false)" class="py-2.5 px-3 rounded-xl bg-[#EDF2FA] text-[#041E49] text-xs font-bold">
+          Schowaj menu
+        </button>
+        <button onclick="exitApplication()" class="py-2.5 px-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
+          Zamknij aplikację
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HELP & PWA MODAL -->
+  <div id="helpModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" onclick="if(event.target===this)closeHelpModal()">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto">
+      <h3 class="text-base font-bold text-[#041E49]">EWIDENCJA CZASU PRACY — Instrukcja</h3>
+      <div class="text-xs text-[#444746] space-y-2 leading-relaxed">
+        <p><strong>1. Instalacja jako aplikacja w Chrome:</strong> Otwórz stronę w Chrome na Androidzie → dotknij ikony <strong>⋮</strong> w prawym górnym rogu → wybierz <strong>„Zainstaluj aplikację”</strong> (lub kliknij przycisk <em>📲 Zainstaluj</em> na górnym pasku).</p>
+        <p><strong>2. Nadpisywanie pliku .xlsx:</strong> Użyj <strong>📂 Otwórz plik</strong> i wskaż swój plik Excela. Przycisk <strong>💾 Nadpisz plik</strong> zapisze zmiany bezpośrednio w tym samym pliku bez tworzenia kopii <code>(1)</code>, <code>(2)</code>.</p>
+        <p><strong>3. Ustawienia zaokrąglania minut:</strong> W menu <strong>⋮ Więcej</strong> (lub klikając pasek reguły nad kartami dni) możesz całkowicie wyłączyć zaokrąglanie minut albo ustawić własny krok (np. 5, 10, 15 min) i kierunek (na niekorzyść, do najbliższej minuty lub na korzyść). Zmiany aktualizują również formuły przy eksporcie do Excela.</p>
+        <p><strong>4. Osobny eksport wykazu po 16:00:</strong> W zakładce <strong>📊 Podsum. i Wykaz</strong> możesz wyeksportować wykaz godzin po 16:00 i wcześniejszych startów do osobnego pliku <strong>Excel (.xlsx)</strong> lub <strong>PDF (.pdf)</strong>.</p>
+      </div>
+      <button onclick="closeHelpModal()" class="w-full py-2.5 rounded-xl bg-[#0B57D0] text-white text-xs font-bold">
+        Rozumiem
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST BANNER -->
+  <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1F1F1F] text-white text-xs font-semibold shadow-lg animate-toast whitespace-nowrap"></div>
+
+  <script src="./android-file-helper.js"></script>
+  <script>
+    const MONTHS_PL = [
+      'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
+      'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'
+    ];
+    const DAYS_SHORT = ['Ndz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'];
+    const STATUS_OPTIONS = [
+      'Praca',
+      'Czas wolny od pracy',
+      'Urlop wypoczynkowy',
+      'Urlop na żądanie',
+      'Dzień wolny za święto w sobotę',
+      'Opieka nad dzieckiem',
+      'Konieczność wyższa',
+      'Urlop bezpłatny',
+      'Zwolnienie lekarskie (L4)',
+      'Zwolnienie lekarskie (L4 na dziecko)',
+      'Święto / Wolne'
+    ];
+
+    let appState = {
+      year: 2026,
+      fileName: 'EwidencjaCzasuPracy.xlsx',
+      activeTab: MONTHS_PL[new Date().getMonth()] || 'Styczeń',
+      subView: 'cards',
+      autoSave: false,
+      dirty: false,
+      vacationDaysQuota: 26,
+      workStartHour: 8,
+      contractDailyHours: 8,
+      employeeName: '',
+      rounding: {
+        enabled: true,
+        step: 5,
+        mode: 'strict' // 'strict' (Wej. w górę, Wyj. w dół), 'nearest' (do najbliższej), 'favor' (Wej. w dół, Wyj. w górę)
+      },
+      months: {}
+    };
+
+    let originalWorkbook = null;
+    let activeFileHandle = null;
+    let deferredInstallPrompt = null;
+
+    // --- PWA INSTALL PROMPT ---
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) {
+        openHelpModal();
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('installPwaBtn').classList.add('hidden');
+        showToast('Aplikacja została zainstalowana!');
+      }
+      deferredInstallPrompt = null;
+    }
+
+    // --- INDEXEDDB FOR FILE HANDLE ---
+    function openHandleDB() {
+      return new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open('EcpFileHandleDB', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('handles');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    async function saveFileHandleToIDB(handle) {
+      try {
+        const db = await openHandleDB();
+        const tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').put(handle, 'currentXlsx');
+      } catch (e) {}
+    }
+
+    async function loadFileHandleFromIDB() {
+      try {
+        const db = await openHandleDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction('handles', 'readonly');
+          const req = tx.objectStore('handles').get('currentXlsx');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // --- HOLIDAYS & YEAR GENERATOR ---
+    function getEasterSunday(year) {
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31);
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(year, month - 1, day);
+    }
+
+    function getPolishHolidays(year) {
+      const map = {};
+      const add = (m, d, name) => {
+        const key = `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        map[key] = name;
+      };
+      add(1, 1, 'Nowy Rok');
+      add(1, 6, 'Trzech Króli');
+      add(5, 1, 'Święto Pracy');
+      add(5, 3, 'Święto Konstytucji 3 Maja');
+      add(8, 15, 'Wniebowzięcie NMP');
+      add(11, 1, 'Wszystkich Świętych');
+      add(11, 11, 'Święto Niepodległości');
+      add(12, 25, 'Boże Narodzenie (1. dzień)');
+      add(12, 26, 'Boże Narodzenie (2. dzień)');
+      add(12, 24, 'Wigilia Bożego Narodzenia');
+
+      const easter = getEasterSunday(year);
+      const easterMon = new Date(easter); easterMon.setDate(easter.getDate() + 1);
+      const pentecost = new Date(easter); pentecost.setDate(easter.getDate() + 49);
+      const corpusChristi = new Date(easter); corpusChristi.setDate(easter.getDate() + 60);
+
+      const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      map[fmt(easter)] = 'Wielkanoc';
+      map[fmt(easterMon)] = 'Poniedziałek Wielkanocny';
+      map[fmt(pentecost)] = 'Zesłanie Ducha Świętego';
+      map[fmt(corpusChristi)] = 'Boże Ciało';
+      return map;
+    }
+
+    function getSaturdayHolidaysInfo(year) {
+      const holidays = getPolishHolidays(year);
+      const list = [];
+      Object.entries(holidays).forEach(([dateStr, name]) => {
+        const dt = new Date(dateStr + 'T12:00:00');
+        if (dt.getDay() === 6) {
+          list.push({ dateStr, name });
+        }
+      });
+      list.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+      return list;
+    }
+
+    function buildEmptyYearData(year) {
+      const holidays = getPolishHolidays(year);
+      const months = {};
+      MONTHS_PL.forEach((mName, mIdx) => {
+        const daysInMonth = new Date(year, mIdx + 1, 0).getDate();
+        const rows = [];
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dt = new Date(year, mIdx, d);
+          const dow = dt.getDay();
+          const dateStr = `${year}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const holidayName = holidays[dateStr] || '';
+          let dayType = 'Roboczy';
+          let status = 'Praca';
+          if (holidayName) {
+            dayType = 'Święto';
+            status = 'Święto / Wolne';
+          } else if (dow === 0 || dow === 6) {
+            dayType = 'Weekend';
+            status = 'Czas wolny od pracy';
+          }
+          rows.push({
+            dateStr,
+            dayName: DAYS_SHORT[dow],
+            dayType,
+            status,
+            earlyStart: 'Nie',
+            inTime: '',
+            outTime: '',
+            notes: holidayName
+          });
+        }
+        months[mName] = rows;
+      });
+      return months;
+    }
+
+    // --- ROUNDING CONFIG & HELPERS ---
+    function getRoundingCfg() {
+      const cfg = appState.rounding || { enabled: true, step: 5, mode: 'strict' };
+      const step = Math.max(1, Math.min(60, parseInt(cfg.step, 10) || 5));
+      return {
+        enabled: Boolean(cfg.enabled),
+        step,
+        mode: ['strict', 'nearest', 'favor'].includes(cfg.mode) ? cfg.mode : 'strict'
+      };
+    }
+
+    function applyRoundingMins(mins, isEntry) {
+      if (mins === null || mins === undefined || isNaN(mins)) return null;
+      const cfg = getRoundingCfg();
+      if (!cfg.enabled || cfg.step <= 1) return mins;
+      const s = cfg.step;
+      if (cfg.mode === 'nearest') {
+        return Math.round(mins / s) * s;
+      }
+      if (cfg.mode === 'favor') {
+        return isEntry ? Math.floor(mins / s) * s : Math.ceil(mins / s) * s;
+      }
+      // 'strict': Wejście w górę (CEILING), Wyjście w dół (FLOOR)
+      return isEntry ? Math.ceil(mins / s) * s : Math.floor(mins / s) * s;
+    }
+
+    function getRoundingShortSummary() {
+      const cfg = getRoundingCfg();
+      if (!cfg.enabled || cfg.step <= 1) {
+        return 'Bez zaokrąglania (dokładnie do 1 min)';
+      }
+      const modeNames = {
+        strict: 'Wej. ↑ / Wyj. ↓',
+        nearest: 'Do najbliższej',
+        favor: 'Wej. ↓ / Wyj. ↑'
+      };
+      return `Zaokrąglanie: co ${cfg.step} min (${modeNames[cfg.mode]})`;
+    }
+
+    function getRoundingColumnLabels() {
+      const cfg = getRoundingCfg();
+      if (!cfg.enabled || cfg.step <= 1) {
+        return { inLabel: 'Wejście (dokładne)', outLabel: 'Wyjście (dokładne)', cardPrefix: 'Efekt.:' };
+      }
+      return {
+        inLabel: `Wejście (zaokr. ${cfg.step}m)`,
+        outLabel: `Wyjście (zaokr. ${cfg.step}m)`,
+        cardPrefix: `Zaokr. (${cfg.step}m):`
+      };
+    }
+
+    // --- TIME & EXCEL FORMULA CALCULATIONS ---
+    function timeStrToMins(str) {
+      if (!str || typeof str !== 'string') return null;
+      const m = str.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return null;
+      const h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+      return h * 60 + min;
+    }
+
+    function minsToHHMM(mins, allowNegative = false) {
+      if (mins === null || mins === undefined || isNaN(mins)) return '0:00';
+      const sign = mins < 0 ? '-' : '';
+      const abs = Math.abs(Math.round(mins));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return `${allowNegative ? sign : ''}${h}:${String(m).padStart(2, '0')}`;
+    }
+
+    function minsToTimeStr(mins) {
+      if (mins === null || mins === undefined || isNaN(mins)) return '';
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // --- STATUTORY LEAVE QUOTAS & VALIDATION ---
+    function getAnnualLeaveUsage(excludeMonth = null, excludeIdx = -1) {
+      let vacRegular = 0;
+      let vacOnDemand = 0;
+      let childCare = 0;
+      let forceMajeure = 0;
+
+      MONTHS_PL.forEach((mName) => {
+        const rows = appState.months[mName] || [];
+        rows.forEach((r, idx) => {
+          if (mName === excludeMonth && idx === excludeIdx) return;
+          if (r.status === 'Urlop wypoczynkowy') vacRegular++;
+          else if (r.status === 'Urlop na żądanie') vacOnDemand++;
+          else if (r.status === 'Opieka nad dzieckiem') childCare++;
+          else if (r.status === 'Konieczność wyższa') forceMajeure++;
+        });
+      });
+
+      return {
+        vacRegular,
+        vacOnDemand,
+        vacTotal: vacRegular + vacOnDemand,
+        childCare,
+        forceMajeure
+      };
+    }
+
+    function getVacationQuota() {
+      const q = parseInt(appState.vacationDaysQuota, 10);
+      return q === 21 ? 21 : 26;
+    }
+
+    function getStatusAvailability(status, currentRowStatus, usage) {
+      if (status === currentRowStatus) return { allowed: true };
+      const vacQuota = getVacationQuota();
+      if (status === 'Urlop wypoczynkowy') {
+        if (usage.vacTotal >= vacQuota) {
+          return {
+            allowed: false,
+            reason: `Wykorzystano już pełny roczny limit urlopu wypoczynkowego (${vacQuota}/${vacQuota} dni, wliczając urlop na żądanie).`
+          };
+        }
+      } else if (status === 'Urlop na żądanie') {
+        if (usage.vacOnDemand >= 4) {
+          return {
+            allowed: false,
+            reason: 'Wykorzystano już maksymalny roczny limit urlopu na żądanie (4/4 dni).'
+          };
+        }
+        if (usage.vacTotal >= vacQuota) {
+          return {
+            allowed: false,
+            reason: `Brak wolnych dni w rocznej puli urlopu wypoczynkowego (wykorzystano ${vacQuota}/${vacQuota} dni, z której pochodzi urlop na żądanie).`
+          };
+        }
+      } else if (status === 'Opieka nad dzieckiem') {
+        if (usage.childCare >= 2) {
+          return {
+            allowed: false,
+            reason: 'Wykorzystano już roczny limit opieki nad dzieckiem z art. 188 KP (2/2 dni).'
+          };
+        }
+      } else if (status === 'Konieczność wyższa') {
+        if (usage.forceMajeure >= 2) {
+          return {
+            allowed: false,
+            reason: 'Wykorzystano już roczny limit zwolnienia z powodu działania siły wyższej z art. 148¹ KP (2/2 dni).'
+          };
+        }
+      }
+      return { allowed: true };
+    }
+
+    function buildStatusOptionsHtml(currentStatus, usage) {
+      return STATUS_OPTIONS.map((opt) => {
+        const check = getStatusAvailability(opt, currentStatus, usage);
+        if (!check.allowed) return '';
+        return `<option value="${opt}" ${currentStatus === opt ? 'selected' : ''}>${opt}</option>`;
+      }).join('');
+    }
+
+    // --- WORK SCHEDULE & CONTRACT HOURS HELPERS ---
+    function getWorkScheduleCfg() {
+      let startHour = parseInt(appState.workStartHour, 10);
+      if (isNaN(startHour) || startHour < 0 || startHour > 23) startHour = 8;
+
+      let dailyHours = parseInt(appState.contractDailyHours, 10);
+      if (isNaN(dailyHours) || dailyHours < 1 || dailyHours > 12) dailyHours = 8;
+
+      const startMins = startHour * 60;
+      const dailyNormMins = dailyHours * 60;
+      const endMins = startMins + dailyNormMins;
+
+      const startStr = `${String(startHour).padStart(2, '0')}:00`;
+      const endHour = Math.floor(endMins / 60) % 24;
+      const endStr = `${String(endHour).padStart(2, '0')}:00`;
+      const normStr = `${dailyHours}:00`;
+
+      const fteLabels = {
+        8: 'Pełny etat (8 godz.)',
+        7: '7/8 etatu (7 godz.)',
+        6: '3/4 etatu (6 godz.)',
+        5: '5/8 etatu (5 godz.)',
+        4: '1/2 etatu (4 godz.)',
+        3: '3/8 etatu (3 godz.)',
+        2: '1/4 etatu (2 godz.)',
+        1: '1/8 etatu (1 godz.)'
+      };
+      const contractLabel = fteLabels[dailyHours] || `Wymiar ${dailyHours} godz.`;
+
+      return {
+        startHour,
+        dailyHours,
+        startMins,
+        dailyNormMins,
+        endMins,
+        endHour,
+        startStr,
+        endStr,
+        normStr,
+        contractLabel
+      };
+    }
+
+    function calcDayMetrics(row) {
+      const sched = getWorkScheduleCfg();
+      const fMins = timeStrToMins(row.inTime);
+      const gMins = timeStrToMins(row.outTime);
+
+      let hMins = null; // Start po reg. godziny startu
+      if (fMins !== null && gMins !== null) {
+        hMins = row.earlyStart === 'Tak' ? fMins : Math.max(fMins, sched.startMins);
+      }
+
+      let iMins = applyRoundingMins(hMins, true);  // Wejście efektywne / zaokr.
+      let jMins = applyRoundingMins(gMins, false); // Wyjście efektywne / zaokr.
+
+      let workMins = 0; // K
+      if (iMins !== null && jMins !== null) {
+        workMins = Math.max(0, jMins - iMins);
+      }
+
+      let toMakeUpMins = 0; // L
+      if (row.dayType === 'Roboczy' && row.status === 'Praca') {
+        toMakeUpMins = Math.max(0, sched.dailyNormMins - workMins);
+      }
+
+      let overtimeOrWeekendMins = 0; // M
+      if (row.dayType === 'Roboczy') {
+        overtimeOrWeekendMins = Math.max(0, workMins - sched.dailyNormMins);
+      } else {
+        overtimeOrWeekendMins = workMins;
+      }
+
+      let after16Mins = 0; // O (po regulaminowej godzinie końca zmiany)
+      if (iMins !== null && jMins !== null) {
+        after16Mins = Math.max(0, jMins - Math.max(iMins, sched.endMins));
+      }
+
+      let before8Mins = 0; // przed regulaminową godziną startu
+      if (row.earlyStart === 'Tak' && iMins !== null) {
+        before8Mins = Math.max(0, sched.startMins - iMins);
+      }
+
+      const qualifiesAfter16Report = after16Mins > 0 || row.earlyStart === 'Tak';
+
+      return {
+        hStr: minsToTimeStr(hMins),
+        iStr: minsToTimeStr(iMins),
+        jStr: minsToTimeStr(jMins),
+        workMins,
+        toMakeUpMins,
+        overtimeOrWeekendMins,
+        after16Mins,
+        before8Mins,
+        qualifiesAfter16Report
+      };
+    }
+
+    function calcMonthSummary(mName) {
+      const sched = getWorkScheduleCfg();
+      const rows = appState.months[mName] || [];
+      let workDaysCount = 0;
+      let workedWorkdaysMins = 0;
+      let workedWeekendMins = 0;
+      let totalWorkedMins = 0;
+      let sumColL = 0;
+      let sumColM = 0;
+      let sumAfter16Mins = 0;
+      let sumBefore8Mins = 0;
+
+      let vacRegular = 0;
+      let vacOnDemand = 0;
+      let satHolidayOff = 0;
+      let childCare = 0;
+      let forceMajeure = 0;
+      let unpaidLeave = 0;
+      let sickLeaveL4 = 0;
+      let sickLeaveChildL4 = 0;
+
+      let fullDaysCount = 0;
+      let underNormDaysCount = 0;
+      const after16Rows = [];
+
+      rows.forEach((r) => {
+        const m = calcDayMetrics(r);
+        if (r.dayType === 'Roboczy') {
+          workDaysCount++;
+          workedWorkdaysMins += m.workMins;
+          if (m.workMins >= sched.dailyNormMins) fullDaysCount++;
+          if (r.status === 'Praca' && m.workMins < sched.dailyNormMins) underNormDaysCount++;
+        } else {
+          workedWeekendMins += m.workMins;
+        }
+        totalWorkedMins += m.workMins;
+        sumColL += m.toMakeUpMins;
+        sumColM += m.overtimeOrWeekendMins;
+        sumAfter16Mins += m.after16Mins;
+
+        if (r.status === 'Urlop wypoczynkowy') vacRegular++;
+        else if (r.status === 'Urlop na żądanie') vacOnDemand++;
+        else if (r.status === 'Dzień wolny za święto w sobotę') satHolidayOff++;
+        else if (r.status === 'Opieka nad dzieckiem') childCare++;
+        else if (r.status === 'Konieczność wyższa') forceMajeure++;
+        else if (r.status === 'Urlop bezpłatny') unpaidLeave++;
+        else if (r.status === 'Zwolnienie lekarskie (L4)') sickLeaveL4++;
+        else if (r.status === 'Zwolnienie lekarskie (L4 na dziecko)') sickLeaveChildL4++;
+
+        if (m.qualifiesAfter16Report) {
+          sumBefore8Mins += m.before8Mins;
+          after16Rows.push({
+            lp: after16Rows.length + 1,
+            dateStr: r.dateStr,
+            dayName: r.dayName,
+            inEffStr: m.iStr || '-',
+            outEffStr: m.jStr || '-',
+            before8Mins: m.before8Mins,
+            after16Mins: m.after16Mins,
+            totalExtraMins: m.before8Mins + m.after16Mins,
+            notes: r.notes || ''
+          });
+        }
+      });
+
+      const nominalMins = workDaysCount * sched.dailyNormMins; // R6
+      const excusedDays = vacRegular + vacOnDemand + satHolidayOff + childCare + forceMajeure + unpaidLeave + sickLeaveL4 + sickLeaveChildL4;
+      const requiredNominalMins = nominalMins - excusedDays * sched.dailyNormMins;
+      const monthToMakeUpMins = Math.max(0, requiredNominalMins - totalWorkedMins); // R10
+      const monthBalanceMins = totalWorkedMins - requiredNominalMins; // R11
+
+      return {
+        workDaysCount,
+        nominalMins,
+        workedWorkdaysMins,
+        workedWeekendMins,
+        totalWorkedMins,
+        sumColL,
+        sumColM,
+        monthToMakeUpMins,
+        monthBalanceMins,
+        vacRegular,
+        vacOnDemand,
+        satHolidayOff,
+        childCare,
+        forceMajeure,
+        unpaidLeave,
+        sickLeaveL4,
+        sickLeaveChildL4,
+        fullDaysCount,
+        underNormDaysCount,
+        after16DaysCount: after16Rows.length,
+        sumAfter16Mins,
+        sumBefore8Mins,
+        after16Rows
+      };
+    }
+
+    // --- UI RENDERING ---
+    function renderAll() {
+      document.getElementById('yearBadge').textContent = appState.year;
+      document.getElementById('activeFileName').textContent = appState.fileName;
+      document.getElementById('unsavedDot').classList.toggle('hidden', !appState.dirty);
+      document.getElementById('saveBtnLabel').textContent = activeFileHandle ? 'Nadpisz plik' : 'Zapisz .xlsx';
+
+      const colLabels = getRoundingColumnLabels();
+      const thRepIn = document.getElementById('thReportIn');
+      const thRepOut = document.getElementById('thReportOut');
+      const thTabIn = document.getElementById('thTableIn');
+      const thTabOut = document.getElementById('thTableOut');
+      const sched = getWorkScheduleCfg();
+      if (thRepIn) thRepIn.textContent = colLabels.inLabel;
+      if (thRepOut) thRepOut.textContent = colLabels.outLabel;
+      if (thTabIn) thTabIn.textContent = colLabels.inLabel;
+      if (thTabOut) thTabOut.textContent = colLabels.outLabel;
+      const thRepBefore = document.getElementById('thReportBeforeStart');
+      const thRepAfter = document.getElementById('thReportAfterEnd');
+      const thTabRegStart = document.getElementById('thTableRegStart');
+      const thTabAfter = document.getElementById('thTableAfterEnd');
+      if (thRepBefore) thRepBefore.textContent = `Przed ${sched.startStr}`;
+      if (thRepAfter) thRepAfter.textContent = `Po ${sched.endStr}`;
+      if (thTabRegStart) thTabRegStart.textContent = `Start reg. ${sched.startStr}`;
+      if (thTabAfter) thTabAfter.textContent = `Po ${sched.endStr}`;
+
+      renderTabs();
+
+      const annualView = document.getElementById('annualSummaryView');
+      const monthView = document.getElementById('monthView');
+
+      if (appState.activeTab === 'Podsumowanie Roczne') {
+        annualView.classList.remove('hidden');
+        monthView.classList.add('hidden');
+        renderAnnualSummary();
+      } else {
+        annualView.classList.add('hidden');
+        monthView.classList.remove('hidden');
+        renderMonthView();
+      }
+    }
+
+    function renderTabs() {
+      const container = document.getElementById('tabsContainer');
+      const allTabs = ['Podsumowanie Roczne', ...MONTHS_PL];
+      container.innerHTML = allTabs.map((tab) => {
+        const isActive = appState.activeTab === tab;
+        const label = tab === 'Podsumowanie Roczne' ? '📊 Podsumowanie Roczne' : tab;
+        return `<button type="button" data-tab="${tab}" class="px-3.5 py-2 rounded-full text-xs shrink-0 transition ${isActive ? 'sheet-tab-active' : 'sheet-tab-inactive'}">${label}</button>`;
+      }).join('');
+    }
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchSubView(viewName) {
+      appState.subView = viewName;
+      document.querySelectorAll('.subtab-btn').forEach((btn) => {
+        const active = btn.dataset.subview === viewName;
+        btn.classList.toggle('subtab-active', active);
+        btn.classList.toggle('subtab-inactive', !active);
+      });
+      document.getElementById('cardsSubView').classList.toggle('hidden', viewName !== 'cards');
+      document.getElementById('summarySubView').classList.toggle('hidden', viewName !== 'summary');
+      document.getElementById('tableSubView').classList.toggle('hidden', viewName !== 'table');
+      renderMonthView();
+    }
+
+    function renderAnnualSummary() {
+      document.getElementById('annualYearTitle').textContent = appState.year;
+      const expYearLbl = document.getElementById('annualExportYearLabel');
+      if (expYearLbl) expYearLbl.textContent = appState.year;
+
+      let totWorkDays = 0, totNominal = 0, totWorkRob = 0, totWeekend = 0, totWorked = 0, totMakeUp = 0, totBalance = 0;
+      let totVacReg = 0, totVacDemand = 0, totSatHolidayOff = 0, totCare = 0, totForce = 0, totUnpaid = 0, totL4 = 0, totChildL4 = 0;
+
+      const monthsRowsHtml = MONTHS_PL.map((mName) => {
+        const s = calcMonthSummary(mName);
+        totWorkDays += s.workDaysCount;
+        totNominal += s.nominalMins;
+        totWorkRob += s.workedWorkdaysMins;
+        totWeekend += s.workedWeekendMins;
+        totWorked += s.totalWorkedMins;
+        totMakeUp += s.monthToMakeUpMins;
+        totBalance += s.monthBalanceMins;
+        totVacReg += s.vacRegular;
+        totVacDemand += s.vacOnDemand;
+        totSatHolidayOff += s.satHolidayOff;
+        totCare += s.childCare;
+        totForce += s.forceMajeure;
+        totUnpaid += s.unpaidLeave;
+        totL4 += s.sickLeaveL4;
+        totChildL4 += s.sickLeaveChildL4;
+
+        const balColor = s.monthBalanceMins >= 0 ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold';
+        return `
+          <tr onclick="switchTab('${mName}')" class="cursor-pointer hover:bg-blue-50/60">
+            <td class="sticky-col-1 font-bold text-[#0B57D0]">${mName}</td>
+            <td class="text-right">${s.workDaysCount}</td>
+            <td class="text-right">${minsToHHMM(s.nominalMins)}</td>
+            <td class="text-right">${minsToHHMM(s.workedWorkdaysMins)}</td>
+            <td class="text-right">${minsToHHMM(s.workedWeekendMins)}</td>
+            <td class="text-right font-semibold">${minsToHHMM(s.totalWorkedMins)}</td>
+            <td class="text-right text-rose-600">${minsToHHMM(s.monthToMakeUpMins)}</td>
+            <td class="text-right ${balColor}">${minsToHHMM(s.monthBalanceMins, true)}</td>
+            <td class="text-right">${s.vacRegular}</td>
+            <td class="text-right">${s.vacOnDemand}</td>
+            <td class="text-right">${s.childCare}</td>
+            <td class="text-right">${s.forceMajeure}</td>
+            <td class="text-right">${s.unpaidLeave}</td>
+            <td class="text-right">${s.sickLeaveL4}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('annualWorkDaysBadge').textContent = `${totWorkDays} dni rob.`;
+
+      document.getElementById('annualKpiGrid').innerHTML = `
+        <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
+          <div class="text-[11px] text-[#444746]">Nominał roczny</div>
+          <div class="text-sm font-bold text-[#1F1F1F] mt-0.5">${minsToHHMM(totNominal)}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
+          <div class="text-[11px] text-[#444746]">Łącznie praca</div>
+          <div class="text-sm font-bold text-[#0B57D0] mt-0.5">${minsToHHMM(totWorked)}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
+          <div class="text-[11px] text-[#444746]">Do odrobienia</div>
+          <div class="text-sm font-bold text-rose-600 mt-0.5">${minsToHHMM(totMakeUp)}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
+          <div class="text-[11px] text-[#444746]">Bilans roczny</div>
+          <div class="text-sm font-bold ${totBalance >= 0 ? 'text-emerald-700' : 'text-rose-600'} mt-0.5">${minsToHHMM(totBalance, true)}</div>
+        </div>
+      `;
+
+      const totVacAll = totVacReg + totVacDemand;
+      const satHolidays = getSaturdayHolidaysInfo(appState.year);
+      const satPool = satHolidays.length;
+      const satNote = satPool > 0
+        ? `Art. 130 § 2 KP (${satHolidays.map((h) => `${h.dateStr} – ${h.name}`).join(', ')})`
+        : `Art. 130 § 2 KP (w roku ${appState.year} brak świąt przypadających w sobotę)`;
+
+      const leaveItems = [
+        { name: 'Urlop wypoczynkowy (łącznie)', pool: getVacationQuota(), used: totVacAll, rem: getVacationQuota() - totVacAll, note: `Zawiera urlop zwykły oraz na żądanie (limit: ${getVacationQuota()} dni)`, bold: true },
+        { name: '  • w tym: Urlop wypoczynkowy zwykły', pool: '-', used: totVacReg, rem: '-', note: 'Zliczany z arkuszy miesięcznych' },
+        { name: '  • w tym: Urlop na żądanie (max 4 dni)', pool: 4, used: totVacDemand, rem: 4 - totVacDemand, note: `Wchodzi w pulę ${getVacationQuota()} dni urlopu wypoczynkowego` },
+        { name: 'Dzień wolny za święto w sobotę (art. 130 § 2 KP)', pool: satPool, used: totSatHolidayOff, rem: satPool - totSatHolidayOff, note: satNote },
+        { name: 'Opieka nad dzieckiem (art. 188 KP)', pool: 2, used: totCare, rem: 2 - totCare, note: '2 dni w roku kalendarzowym' },
+        { name: 'Konieczność wyższa (siła wyższa)', pool: 2, used: totForce, rem: 2 - totForce, note: '2 dni w roku kalendarzowym (art. 148¹ KP)' },
+        { name: 'Urlop bezpłatny', pool: '-', used: totUnpaid, rem: '-', note: 'Nie pomniejsza puli wypoczynkowej' },
+        { name: 'Zwolnienie lekarskie (L4)', pool: '-', used: totL4 + totChildL4, rem: '-', note: 'Zliczane na podstawie wpisów L4 (w tym L4 na dziecko)', bold: true },
+        { name: '  • w tym: zwolnienie lekarskie (L4 na dziecko)', pool: '-', used: totChildL4, rem: '-', note: 'Zliczane na podstawie wpisów L4 na dziecko' }
+      ];
+
+      document.getElementById('leaveBalanceTbody').innerHTML = leaveItems.map((it) => `
+        <tr class="${it.bold ? 'bg-[#F8FAFD] font-semibold' : ''}">
+          <td>${it.name}</td>
+          <td class="text-right">${it.pool}</td>
+          <td class="text-right font-bold">${it.used}</td>
+          <td class="text-right font-bold ${typeof it.rem === 'number' && it.rem < 0 ? 'text-rose-600' : 'text-[#0B57D0]'}">${it.rem}</td>
+          <td class="text-[#444746]">${it.note}</td>
+        </tr>
+      `).join('');
+
+      const totRowHtml = `
+        <tr class="bg-[#EDF2FA] font-bold text-[#041E49]">
+          <td class="sticky-col-1">RAZEM ROK ${appState.year}</td>
+          <td class="text-right">${totWorkDays}</td>
+          <td class="text-right">${minsToHHMM(totNominal)}</td>
+          <td class="text-right">${minsToHHMM(totWorkRob)}</td>
+          <td class="text-right">${minsToHHMM(totWeekend)}</td>
+          <td class="text-right">${minsToHHMM(totWorked)}</td>
+          <td class="text-right text-rose-700">${minsToHHMM(totMakeUp)}</td>
+          <td class="text-right">${minsToHHMM(totBalance, true)}</td>
+          <td class="text-right">${totVacReg}</td>
+          <td class="text-right">${totVacDemand}</td>
+          <td class="text-right">${totCare}</td>
+          <td class="text-right">${totForce}</td>
+          <td class="text-right">${totUnpaid}</td>
+          <td class="text-right">${totL4}</td>
+        </tr>
+      `;
+      document.getElementById('annualMonthsTbody').innerHTML = monthsRowsHtml + totRowHtml;
+
+      const cfg = getRoundingCfg();
+      let roundingRuleDesc = 'Wyłączone — czas pracy liczony jest dokładnie co do 1 minuty bez zaokrąglania.';
+      if (cfg.enabled && cfg.step > 1) {
+        if (cfg.mode === 'strict') {
+          roundingRuleDesc = `Zaokrąglanie co <strong>${cfg.step} min</strong> na niekorzyść: wejście <strong>w górę</strong>, wyjście <strong>w dół</strong>.`;
+        } else if (cfg.mode === 'nearest') {
+          roundingRuleDesc = `Zaokrąglanie co <strong>${cfg.step} min</strong> do <strong>najbliższego</strong> interwału.`;
+        } else {
+          roundingRuleDesc = `Zaokrąglanie co <strong>${cfg.step} min</strong> na korzyść: wejście <strong>w dół</strong>, wyjście <strong>w górę</strong>.`;
+        }
+      }
+
+      const sched = getWorkScheduleCfg();
+      const exBeforeMins = sched.startHour > 0 ? (sched.startHour - 1) * 60 + 45 : 0;
+      const exBeforeStr = minsToTimeStr(exBeforeMins);
+      document.getElementById('rulesSummaryCard').innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h3 class="text-sm font-bold text-[#041E49]">Zasady naliczania i formatowania</h3>
+          <button onclick="toggleMoreModal(true)" class="text-[11px] font-bold text-[#0B57D0] underline">Zmień ustawienia</button>
+        </div>
+        <p><strong>1. Start pracy od ${sched.startStr} (koniec ${sched.endStr}):</strong> Wcześniejsze przyjście${sched.startHour > 0 ? ` (np. ${exBeforeStr})` : ''} liczy się od ${sched.startStr}, chyba że w kolumnie „Zgłoszony wcześn. start?” wybierzesz „Tak”.</p>
+        <p><strong>2. Zaokrąglanie minut:</strong> ${roundingRuleDesc}</p>
+        <p><strong>3. Wymiar i norma dzienna ${sched.normStr} (${sched.contractLabel}):</strong> Czas ≥ ${sched.normStr} zielony, &lt; ${sched.normStr} czerwony. Kolumna „Do odrobienia” pokazuje brakujący czas.</p>
+        <p><strong>4. Miesięczny czas do odrobienia:</strong> Uwzględnia nominał miesiąca pomniejszony o usprawiedliwione nieobecności (urlopy, opiekę, siłę wyższą, bezpłatny, L4) oraz pracę weekendową.</p>
+        <p><strong>5. Soboty i niedziele:</strong> Domyślny status „Czas wolny od pracy”; nieobowiązkowa praca weekendowa liczy się osobno w [hh:mm].</p>
+      `;
+    }
+
+    function renderMonthView() {
+      const mName = appState.activeTab;
+      const rows = appState.months[mName] || [];
+      const summary = calcMonthSummary(mName);
+
+      const mExpLbl = document.getElementById('monthExportLabel');
+      if (mExpLbl) mExpLbl.textContent = `Raport miesięczny (${mName} ${appState.year}) — zapisz plik:`;
+
+      // Quick strip
+      const balClass = summary.monthBalanceMins >= 0 ? 'text-emerald-700' : 'text-rose-600';
+      document.getElementById('monthQuickStrip').innerHTML = `
+        <div>
+          <span class="text-[#444746]">Praca:</span>
+          <strong class="text-[#0B57D0]">${minsToHHMM(summary.totalWorkedMins)}</strong>
+          <span class="text-[#444746]">/ ${minsToHHMM(summary.nominalMins)}</span>
+        </div>
+        <div>
+          <span class="text-[#444746]">Do odrob.:</span>
+          <strong class="text-rose-600">${minsToHHMM(summary.monthToMakeUpMins)}</strong>
+        </div>
+        <div>
+          <span class="text-[#444746]">Bilans:</span>
+          <strong class="${balClass}">${minsToHHMM(summary.monthBalanceMins, true)}</strong>
+        </div>
+      `;
+
+      // Rounding & Schedule Strip
+      const sched = getWorkScheduleCfg();
+      document.getElementById('roundingStatusStrip').innerHTML = `
+        <span class="truncate">🕒 <strong>${sched.startStr}–${sched.endStr} (${sched.normStr})</strong> • ⏱️ <strong>${getRoundingShortSummary()}</strong></span>
+      `;
+
+      if (appState.subView === 'cards') {
+        renderDayCards(mName, rows);
+      } else if (appState.subView === 'summary') {
+        renderMonthSummaryAndReport(mName, summary);
+      } else {
+        renderFullExcelTable(mName, rows, summary);
+      }
+    }
+
+    function renderDayCards(mName, rows) {
+      const container = document.getElementById('cardsSubView');
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const colLabels = getRoundingColumnLabels();
+      const annualUsage = getAnnualLeaveUsage();
+      const sched = getWorkScheduleCfg();
+
+      container.innerHTML = rows.map((r, idx) => {
+        const m = calcDayMetrics(r);
+        const isToday = r.dateStr === todayStr;
+        const isWeekendOrHoliday = r.dayType !== 'Roboczy';
+
+        let cardBg = 'bg-white border-[#DCE3F0]';
+        if (isToday) cardBg = 'bg-blue-50/40 border-[#0B57D0] ring-1 ring-[#0B57D0]/30';
+        else if (r.dayType === 'Święto') cardBg = 'bg-rose-50/40 border-rose-200';
+        else if (r.dayType === 'Weekend') cardBg = 'bg-slate-50/90 border-slate-200';
+
+        let workBadgeClass = 'bg-slate-100 text-slate-700';
+        if (m.workMins >= sched.dailyNormMins) workBadgeClass = 'bg-emerald-100 text-emerald-800';
+        else if (r.dayType === 'Roboczy' && r.status === 'Praca' && m.workMins > 0) workBadgeClass = 'bg-rose-100 text-rose-800';
+
+        const statusOptsHtml = buildStatusOptionsHtml(r.status, annualUsage);
+
+        return `
+          <div id="day-card-${r.dateStr}" class="rounded-2xl p-3.5 border ${cardBg} shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-[#1F1F1F]">${r.dateStr}</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-md ${isWeekendOrHoliday ? 'bg-amber-100 text-amber-900' : 'bg-[#EDF2FA] text-[#041E49]'}">${r.dayName} • ${r.dayType}</span>
+                ${isToday ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#0B57D0] text-white">DZIŚ</span>' : ''}
+              </div>
+              <span id="card-work-${idx}" class="px-2.5 py-1 rounded-full text-xs font-bold ${workBadgeClass}">
+                ${minsToHHMM(m.workMins)}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-8">
+                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Status dnia</label>
+                <select onchange="updateRowField('${mName}', ${idx}, 'status', this.value, true)" class="w-full py-2 px-2.5 rounded-xl bg-[#F6F8FC] border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]">
+                  ${statusOptsHtml}
+                </select>
+              </div>
+              <div class="col-span-4">
+                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Wcześn. start</label>
+                <button type="button" onclick="toggleEarlyStart('${mName}', ${idx})" class="w-full py-2 px-2 rounded-xl border text-xs font-bold transition ${r.earlyStart === 'Tak' ? 'bg-[#0B57D0] text-white border-[#0B57D0]' : 'bg-[#F6F8FC] text-[#444746] border-[#DCE3F0]'}">
+                  ${r.earlyStart === 'Tak' ? '✓ Tak' : 'Nie'}
+                </button>
+              </div>
+            </div>
+
+            <!-- Wejście & Wyjście -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[15px] font-bold text-[#041E49]">Wejście</span>
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="setNowTime('${mName}', ${idx}, 'inTime')" class="px-2 py-1 rounded-md bg-[#D3E3FD] text-[#041E49] text-xs font-extrabold shadow-2xs active:scale-95 transition">Teraz</button>
+                    <button type="button" onclick="clearTime('${mName}', ${idx}, 'inTime')" class="clear-time-btn px-[9px] py-[4px] rounded-md bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-[13.75px] leading-none font-bold active:scale-95 transition">✕</button>
+                  </div>
+                </div>
+                <input
+                  type="time"
+                  value="${r.inTime}"
+                  oninput="handleLiveTimeInput('${mName}', ${idx}, 'inTime', this)"
+                  onchange="commitTimeInput('${mName}', ${idx}, 'inTime', this)"
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#C7D4EA] text-sm font-bold text-[#1F1F1F]"
+                />
+              </div>
+
+              <div class="p-2 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[15px] font-bold text-[#041E49]">Wyjście</span>
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="setNowTime('${mName}', ${idx}, 'outTime')" class="px-2 py-1 rounded-md bg-[#D3E3FD] text-[#041E49] text-xs font-extrabold shadow-2xs active:scale-95 transition">Teraz</button>
+                    <button type="button" onclick="clearTime('${mName}', ${idx}, 'outTime')" class="clear-time-btn px-[9px] py-[4px] rounded-md bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-[13.75px] leading-none font-bold active:scale-95 transition">✕</button>
+                  </div>
+                </div>
+                <input
+                  type="time"
+                  value="${r.outTime}"
+                  oninput="handleLiveTimeInput('${mName}', ${idx}, 'outTime', this)"
+                  onchange="commitTimeInput('${mName}', ${idx}, 'outTime', this)"
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#C7D4EA] text-sm font-bold text-[#1F1F1F]"
+                />
+              </div>
+            </div>
+
+            <!-- Live Computed Metrics -->
+            <div id="card-metrics-${idx}" class="grid grid-cols-3 gap-1.5 text-[11px] bg-[#F8FAFD] px-2.5 py-2 rounded-xl border border-[#EEF2F8]">
+              <div><span class="text-[#444746]">${colLabels.cardPrefix}</span> <strong>${m.iStr || '--:--'}–${m.jStr || '--:--'}</strong></div>
+              <div><span class="text-[#444746]">Do odr.:</span> <strong class="${m.toMakeUpMins > 0 ? 'text-rose-600' : 'text-[#1F1F1F]'}">${minsToHHMM(m.toMakeUpMins)}</strong></div>
+              <div class="text-right"><span class="text-[#444746]">Po ${sched.endHour} / Nadg.:</span> <strong class="text-[#0B57D0]">${minsToHHMM(m.after16Mins)} / ${minsToHHMM(m.overtimeOrWeekendMins)}</strong></div>
+            </div>
+
+            <div>
+              <input
+                type="text"
+                value="${(r.notes || '').replace(/"/g, '&quot;')}"
+                placeholder="Uwagi..."
+                onchange="updateRowField('${mName}', ${idx}, 'notes', this.value, false)"
+                class="w-full py-1.5 px-2.5 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0] text-xs text-[#1F1F1F]"
+              />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonthSummaryAndReport(mName, summary) {
+      const sched = getWorkScheduleCfg();
+      document.getElementById('monthSummaryHeading').textContent = `PODSUMOWANIE – ${mName.toUpperCase()} ${appState.year}`;
+      document.getElementById('after16Heading').textContent = `Wykaz dni z pracą po godz. ${sched.endStr} oraz zgłoszonym wcześniejszym startem – ${mName} ${appState.year}`;
+      document.getElementById('after16Subheading').textContent = `Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()}`;
+
+      const statsList = [
+        ['Dni robocze w miesiącu', summary.workDaysCount],
+        ['Nominalny czas pracy [hh:mm]', minsToHHMM(summary.nominalMins)],
+        ['Przepracowane w dni robocze [hh:mm]', minsToHHMM(summary.workedWorkdaysMins)],
+        ['Praca w weekendy (dodatkowa) [hh:mm]', minsToHHMM(summary.workedWeekendMins)],
+        ['Łącznie przepracowany czas [hh:mm]', minsToHHMM(summary.totalWorkedMins)],
+        ['Czas do odrobienia w miesiącu [hh:mm]', minsToHHMM(summary.monthToMakeUpMins)],
+        ['Bilans czasu (praca vs nominał) [hh:mm]', minsToHHMM(summary.monthBalanceMins, true)],
+        ['Urlop wypoczynkowy (dni)', summary.vacRegular],
+        ['Urlop na żądanie (dni)', summary.vacOnDemand],
+        ['Opieka nad dzieckiem (dni)', summary.childCare],
+        ['Konieczność wyższa (dni)', summary.forceMajeure],
+        ['Urlop bezpłatny (dni)', summary.unpaidLeave],
+        ['Zwolnienie lekarskie L4 (dni)', summary.sickLeaveL4],
+        [`Dni z pełnym wymiarem (≥ ${sched.normStr})`, summary.fullDaysCount],
+        [`Dni poniżej normy (< ${sched.normStr}, Praca)`, summary.underNormDaysCount],
+        [`Dni po ${sched.endStr} / wcześn. start`, summary.after16DaysCount],
+        [`Łączny czas po ${sched.endStr} [hh:mm]`, minsToHHMM(summary.sumAfter16Mins)],
+        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)]
+      ];
+
+      document.getElementById('monthStatsTbody').innerHTML = statsList.map(([label, val]) => `
+        <tr>
+          <td class="font-medium text-[#1F1F1F]">${label}</td>
+          <td class="text-right font-bold text-[#041E49]">${val}</td>
+        </tr>
+      `).join('');
+
+      const repTbody = document.getElementById('after16Tbody');
+      if (summary.after16Rows.length === 0) {
+        repTbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-[#444746]">Brak dni z pracą po godz. ${sched.endStr} lub zgłoszonym wcześniejszym startem w tym miesiącu.</td></tr>`;
+      } else {
+        const rowsHtml = summary.after16Rows.map((item) => `
+          <tr>
+            <td>${item.lp}</td>
+            <td class="font-semibold">${item.dateStr}</td>
+            <td>${item.dayName}</td>
+            <td>${item.inEffStr}</td>
+            <td>${item.outEffStr}</td>
+            <td class="text-right">${minsToHHMM(item.before8Mins)}</td>
+            <td class="text-right">${minsToHHMM(item.after16Mins)}</td>
+            <td class="text-right font-bold text-[#0B57D0]">${minsToHHMM(item.totalExtraMins)}</td>
+            <td class="text-[#444746]">${item.notes}</td>
+          </tr>
+        `).join('');
+
+        const totalRowHtml = `
+          <tr class="bg-[#EDF2FA] font-bold text-[#041E49]">
+            <td>RAZEM</td>
+            <td></td>
+            <td>${summary.after16DaysCount} dni</td>
+            <td></td>
+            <td></td>
+            <td class="text-right">${minsToHHMM(summary.sumBefore8Mins)}</td>
+            <td class="text-right">${minsToHHMM(summary.sumAfter16Mins)}</td>
+            <td class="text-right">${minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins)}</td>
+            <td></td>
+          </tr>
+        `;
+        repTbody.innerHTML = rowsHtml + totalRowHtml;
+      }
+    }
+
+    function renderFullExcelTable(mName, rows, summary) {
+      const tbody = document.getElementById('fullExcelTbody');
+      const annualUsage = getAnnualLeaveUsage();
+      const sched = getWorkScheduleCfg();
+      const rowsHtml = rows.map((r, idx) => {
+        const m = calcDayMetrics(r);
+        const rowBg = r.dayType === 'Święto' ? 'bg-rose-50/50' : (r.dayType === 'Weekend' ? 'bg-slate-50' : 'bg-white');
+        const statusOpts = buildStatusOptionsHtml(r.status, annualUsage);
+
+        return `
+          <tr class="${rowBg}">
+            <td class="sticky-col-1 font-semibold">${r.dateStr}</td>
+            <td class="sticky-col-2">${r.dayName}</td>
+            <td>${r.dayType}</td>
+            <td>
+              <select onchange="updateRowField('${mName}', ${idx}, 'status', this.value, true)" class="py-1 px-1.5 rounded border border-[#DCE3F0] bg-white text-xs">
+                ${statusOpts}
+              </select>
+            </td>
+            <td>
+              <select onchange="updateRowField('${mName}', ${idx}, 'earlyStart', this.value, true)" class="py-1 px-1.5 rounded border border-[#DCE3F0] bg-white text-xs font-semibold">
+                <option value="Nie" ${r.earlyStart === 'Nie' ? 'selected' : ''}>Nie</option>
+                <option value="Tak" ${r.earlyStart === 'Tak' ? 'selected' : ''}>Tak</option>
+              </select>
+            </td>
+            <td>
+              <input type="time" value="${r.inTime}" onchange="commitTimeInput('${mName}', ${idx}, 'inTime', this)" class="py-1 px-1.5 rounded border border-[#C7D4EA] bg-white text-xs font-bold" />
+            </td>
+            <td>
+              <input type="time" value="${r.outTime}" onchange="commitTimeInput('${mName}', ${idx}, 'outTime', this)" class="py-1 px-1.5 rounded border border-[#C7D4EA] bg-white text-xs font-bold" />
+            </td>
+            <td>${m.hStr}</td>
+            <td class="font-semibold">${m.iStr}</td>
+            <td class="font-semibold">${m.jStr}</td>
+            <td class="text-right font-bold ${m.workMins >= sched.dailyNormMins ? 'text-emerald-700' : (m.workMins > 0 ? 'text-rose-600' : '')}">${minsToHHMM(m.workMins)}</td>
+            <td class="text-right text-rose-600">${minsToHHMM(m.toMakeUpMins)}</td>
+            <td class="text-right text-[#0B57D0]">${minsToHHMM(m.overtimeOrWeekendMins)}</td>
+            <td class="text-right">${minsToHHMM(m.after16Mins)}</td>
+            <td>
+              <input type="text" value="${(r.notes || '').replace(/"/g, '&quot;')}" onchange="updateRowField('${mName}', ${idx}, 'notes', this.value, false)" class="w-44 py-1 px-2 rounded border border-[#DCE3F0] bg-white text-xs" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const sumRow = `
+        <tr class="bg-[#EDF2FA] font-bold text-[#041E49]">
+          <td class="sticky-col-1">SUMA</td>
+          <td class="sticky-col-2"></td>
+          <td colspan="8">SUMA MIESIĄCA [GODZ. I MIN.]</td>
+          <td class="text-right">${minsToHHMM(summary.totalWorkedMins)}</td>
+          <td class="text-right text-rose-700">${minsToHHMM(summary.sumColL)}</td>
+          <td class="text-right">${minsToHHMM(summary.sumColM)}</td>
+          <td class="text-right">${minsToHHMM(summary.sumAfter16Mins)}</td>
+          <td></td>
+        </tr>
+      `;
+      tbody.innerHTML = rowsHtml + sumRow;
+    }
+
+    // --- INPUT HANDLERS (NO FOCUS LOSS ON MOBILE) ---
+    function handleLiveTimeInput(mName, idx, field, inputEl) {
+      let val = inputEl.value.trim();
+      if (/^\d{4}$/.test(val)) {
+        val = val.slice(0, 2) + ':' + val.slice(2);
+        inputEl.value = val;
+      }
+      if (val === '' || /^\d{1,2}:\d{2}$/.test(val)) {
+        appState.months[mName][idx][field] = val;
+        updateSingleCardLive(mName, idx);
+      }
+    }
+
+    function commitTimeInput(mName, idx, field, inputEl) {
+      let val = inputEl.value.trim();
+      if (/^\d{4}$/.test(val)) {
+        val = val.slice(0, 2) + ':' + val.slice(2);
+        inputEl.value = val;
+      }
+      appState.months[mName][idx][field] = val;
+      markDirtyAndPersist(true);
+    }
+
+    function updateSingleCardLive(mName, idx) {
+      const r = appState.months[mName][idx];
+      const m = calcDayMetrics(r);
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+      const badge = document.getElementById(`card-work-${idx}`);
+      const metricsBox = document.getElementById(`card-metrics-${idx}`);
+      if (badge) {
+        badge.textContent = minsToHHMM(m.workMins);
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold ' +
+          (m.workMins >= sched.dailyNormMins ? 'bg-emerald-100 text-emerald-800' :
+            (r.dayType === 'Roboczy' && r.status === 'Praca' && m.workMins > 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'));
+      }
+      if (metricsBox) {
+        metricsBox.innerHTML = `
+          <div><span class="text-[#444746]">${colLabels.cardPrefix}</span> <strong>${m.iStr || '--:--'}–${m.jStr || '--:--'}</strong></div>
+          <div><span class="text-[#444746]">Do odr.:</span> <strong class="${m.toMakeUpMins > 0 ? 'text-rose-600' : 'text-[#1F1F1F]'}">${minsToHHMM(m.toMakeUpMins)}</strong></div>
+          <div class="text-right"><span class="text-[#444746]">Po ${sched.endHour} / Nadg.:</span> <strong class="text-[#0B57D0]">${minsToHHMM(m.after16Mins)} / ${minsToHHMM(m.overtimeOrWeekendMins)}</strong></div>
+        `;
+      }
+    }
+
+    function updateRowField(mName, idx, field, val, rerender) {
+      if (field === 'status') {
+        const currentStatus = appState.months[mName][idx].status;
+        const usageExcludingCurrent = getAnnualLeaveUsage(mName, idx);
+        const check = getStatusAvailability(val, currentStatus, usageExcludingCurrent);
+        if (!check.allowed) {
+          alert(`⚠️ Przekroczono limit ustawowy!\n\n${check.reason}`);
+          renderAll();
+          return;
+        }
+      }
+      appState.months[mName][idx][field] = val;
+      markDirtyAndPersist(rerender);
+    }
+
+    function toggleEarlyStart(mName, idx) {
+      const cur = appState.months[mName][idx].earlyStart;
+      appState.months[mName][idx].earlyStart = cur === 'Tak' ? 'Nie' : 'Tak';
+      markDirtyAndPersist(true);
+    }
+
+    function setNowTime(mName, idx, field) {
+      const now = new Date();
+      const str = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      appState.months[mName][idx][field] = str;
+      markDirtyAndPersist(true);
+    }
+
+    function clearTime(mName, idx, field) {
+      appState.months[mName][idx][field] = '';
+      markDirtyAndPersist(true);
+    }
+
+    // --- ROUNDING UI HANDLERS ---
+    function syncRoundingControlsUI() {
+      const cfg = getRoundingCfg();
+      const toggleEl = document.getElementById('roundingEnabledToggle');
+      const detailsBox = document.getElementById('roundingDetailsBox');
+      const modeSel = document.getElementById('roundingModeSelect');
+      const stepSel = document.getElementById('roundingStepSelect');
+      const customRow = document.getElementById('customStepRow');
+      const customInput = document.getElementById('roundingCustomStepInput');
+      const hintEl = document.getElementById('roundingPreviewHint');
+
+      if (!toggleEl) return;
+      toggleEl.checked = cfg.enabled;
+      detailsBox.classList.toggle('opacity-50', !cfg.enabled);
+      detailsBox.classList.toggle('pointer-events-none', !cfg.enabled);
+      modeSel.value = cfg.mode;
+
+      const presets = ['1', '5', '10', '15', '30'];
+      if (presets.includes(String(cfg.step))) {
+        stepSel.value = String(cfg.step);
+        customRow.classList.add('hidden');
+      } else {
+        stepSel.value = 'custom';
+        customRow.classList.remove('hidden');
+        customInput.value = cfg.step;
+      }
+
+      if (!cfg.enabled || cfg.step <= 1) {
+        hintEl.textContent = 'Przykład: 08:01–16:03 → liczone dokładnie 08:01–16:03 (8:02)';
+      } else {
+        const exIn = minsToTimeStr(applyRoundingMins(481, true));   // 08:01
+        const exOut = minsToTimeStr(applyRoundingMins(963, false)); // 16:03
+        hintEl.textContent = `Przykład (krok ${cfg.step}m): 08:01 → ${exIn}, 16:03 → ${exOut}`;
+      }
+    }
+
+    function syncWorkScheduleControlsUI() {
+      const sched = getWorkScheduleCfg();
+      const startSel = document.getElementById('workStartHourSelect');
+      const hoursSel = document.getElementById('contractDailyHoursSelect');
+      const hintEl = document.getElementById('workSchedulePreviewHint');
+      if (!startSel || !hoursSel) return;
+      startSel.value = String(sched.startHour);
+      hoursSel.value = String(sched.dailyHours);
+      if (hintEl) {
+        hintEl.textContent = `Zmiana: ${sched.startStr}–${sched.endStr} • Norma dzienna: ${sched.normStr} (${sched.contractLabel})`;
+      }
+    }
+
+    function updateWorkStartHour(val) {
+      let parsed = parseInt(val, 10);
+      if (isNaN(parsed) || parsed < 0 || parsed > 23) parsed = 8;
+      appState.workStartHour = parsed;
+      syncWorkScheduleControlsUI();
+      saveStateToLocalStorage();
+      renderAll();
+      const sched = getWorkScheduleCfg();
+      showToast(`Start pracy: ${sched.startStr} (koniec zmiany: ${sched.endStr})`);
+    }
+
+    function updateContractDailyHours(val) {
+      let parsed = parseInt(val, 10);
+      if (isNaN(parsed) || parsed < 1 || parsed > 12) parsed = 8;
+      appState.contractDailyHours = parsed;
+      syncWorkScheduleControlsUI();
+      saveStateToLocalStorage();
+      renderAll();
+      const sched = getWorkScheduleCfg();
+      showToast(`Wymiar czasu pracy: ${sched.contractLabel}`);
+    }
+
+    function updateVacationQuota(val) {
+      const parsed = parseInt(val, 10) === 21 ? 21 : 26;
+      appState.vacationDaysQuota = parsed;
+      saveStateToLocalStorage();
+      renderAll();
+      showToast(`Ustawiono wymiar urlopu wypoczynkowego: ${parsed} dni`);
+    }
+
+    function updateRoundingSetting(key, val) {
+      if (!appState.rounding) appState.rounding = { enabled: true, step: 5, mode: 'strict' };
+      if (key === 'step') {
+        val = Math.max(1, Math.min(60, parseInt(val, 10) || 5));
+      }
+      appState.rounding[key] = val;
+      syncRoundingControlsUI();
+      saveStateToLocalStorage();
+      renderAll();
+      showToast(`Zaktualizowano: ${getRoundingShortSummary()}`);
+    }
+
+    function updateRoundingStepSelect(val) {
+      if (val === 'custom') {
+        document.getElementById('customStepRow').classList.remove('hidden');
+        const curStep = getRoundingCfg().step;
+        document.getElementById('roundingCustomStepInput').value = curStep;
+        document.getElementById('roundingCustomStepInput').focus();
+      } else {
+        document.getElementById('customStepRow').classList.add('hidden');
+        updateRoundingSetting('step', parseInt(val, 10));
+      }
+    }
+
+    async function markDirtyAndPersist(rerender = true) {
+      appState.dirty = true;
+      saveStateToLocalStorage();
+      if (rerender) renderAll();
+      else document.getElementById('unsavedDot').classList.remove('hidden');
+
+      if (appState.autoSave && activeFileHandle) {
+        await overwriteOrSaveExcel(true);
+      }
+    }
+
+    function saveStateToLocalStorage() {
+      try {
+        localStorage.setItem('ecp_app_state_v1', JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function loadStateFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem('ecp_app_state_v1');
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.months && parsed.months['Styczeń']) {
+          appState = {
+            ...appState,
+            ...parsed,
+            rounding: {
+              enabled: true,
+              step: 5,
+              mode: 'strict',
+              ...(parsed.rounding || {})
+            }
+          };
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    // --- EXCEL IMPORT & DIRECT OVERWRITE EXPORT ---
+    async function openExcelFile() {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const picked = await window.AndroidFileHelper.pickExcelFile();
+        if (picked) {
+          activeFileHandle = picked.uri ? { name: picked.name, nativeUri: picked.uri } : null;
+          if (activeFileHandle) {
+            await saveFileHandleToIDB(activeFileHandle);
+          }
+          parseExcelArrayBuffer(picked.buffer, picked.name);
+          if (picked.uri) {
+            setConnectedBannerState(picked.name);
+            showToast(`Połączono z plikiem: ${picked.name}`);
+          } else {
+            showToast(`Wczytano: ${picked.name}`);
+          }
+        }
+        return;
+      }
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{
+              description: 'Arkusze Excel',
+              accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xls'] }
+            }],
+            multiple: false
+          });
+          activeFileHandle = handle;
+          await saveFileHandleToIDB(handle);
+          const file = await handle.getFile();
+          const buf = await file.arrayBuffer();
+          parseExcelArrayBuffer(buf, file.name);
+          setConnectedBannerState(file.name);
+          showToast(`Połączono z: ${file.name}`);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      document.getElementById('fallbackFileInput').click();
+    }
+
+    function handleFallbackFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      activeFileHandle = null;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        parseExcelArrayBuffer(e.target.result, file.name);
+        showToast(`Wczytano: ${file.name}`);
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    let pendingAutoReconnect = false;
+
+    function setConnectedBannerState(fileName) {
+      const banner = document.getElementById('reconnectBanner');
+      const textEl = document.getElementById('reconnectBannerText');
+      const btnEl = document.getElementById('reconnectActionBtn');
+      if (!banner || !textEl || !btnEl) return;
+      banner.classList.remove('hidden', 'bg-amber-50', 'border-amber-200');
+      banner.classList.add('banner-connected', 'bg-emerald-50', 'border-emerald-200');
+      textEl.className = 'text-emerald-950 font-medium truncate';
+      textEl.innerHTML = `✅ Połączono z: <strong>${fileName}</strong>`;
+      btnEl.classList.add('hidden');
+      pendingAutoReconnect = false;
+    }
+
+    function setPendingReconnectBannerState(fileName) {
+      const banner = document.getElementById('reconnectBanner');
+      const textEl = document.getElementById('reconnectBannerText');
+      const btnEl = document.getElementById('reconnectActionBtn');
+      if (!banner || !textEl || !btnEl) return;
+      banner.classList.remove('hidden', 'banner-connected', 'bg-emerald-50', 'border-emerald-200');
+      banner.classList.add('bg-amber-50', 'border-amber-200');
+      textEl.className = 'text-amber-900 font-medium truncate';
+      textEl.innerHTML = `Plik: <strong>${fileName}</strong> (dotknij ekranu lub kliknij, aby połączyć)`;
+      btnEl.classList.remove('hidden');
+      pendingAutoReconnect = true;
+    }
+
+    async function tryAutoConnectSavedHandle(handle, fromUserGesture = false) {
+      if (!handle) return false;
+      const fName = handle.name || appState.fileName;
+      try {
+        let perm = 'prompt';
+        if (handle.queryPermission) {
+          perm = await handle.queryPermission({ mode: 'readwrite' });
+        }
+        if (perm !== 'granted' && fromUserGesture && handle.requestPermission) {
+          perm = await handle.requestPermission({ mode: 'readwrite' });
+        }
+        if (perm === 'granted') {
+          const file = await handle.getFile();
+          const buf = await file.arrayBuffer();
+          parseExcelArrayBuffer(buf, file.name);
+          setConnectedBannerState(file.name);
+          showToast(`Połączono z: ${file.name}`);
+          return true;
+        }
+      } catch (e) {
+        return false;
+      }
+      return false;
+    }
+
+    async function reconnectFileHandle(fromAutoGesture = false) {
+      if (!activeFileHandle) {
+        if (!fromAutoGesture) return openExcelFile();
+        return;
+      }
+      const ok = await tryAutoConnectSavedHandle(activeFileHandle, true);
+      if (!ok && !fromAutoGesture) {
+        openExcelFile();
+      }
+    }
+
+    // Automatically request file permission on the very first user tap/click anywhere in the app
+    ['pointerdown', 'keydown'].forEach((evtName) => {
+      document.addEventListener(evtName, async () => {
+        if (!pendingAutoReconnect || !activeFileHandle) return;
+        pendingAutoReconnect = false;
+        const ok = await tryAutoConnectSavedHandle(activeFileHandle, true);
+        if (!ok) {
+          pendingAutoReconnect = true;
+        }
+      }, { passive: true });
+    });
+
+    function excelSerialToTimeStr(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'string') {
+        const m = val.trim().match(/^(\d{1,2}):(\d{2})/);
+        if (m) return `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`;
+        return '';
+      }
+      if (typeof val === 'number') {
+        const frac = val % 1;
+        const totalMins = Math.round(frac * 1440);
+        const h = Math.floor(totalMins / 60) % 24;
+        const min = totalMins % 60;
+        return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      }
+      if (val instanceof Date) {
+        return `${String(val.getHours()).padStart(2, '0')}:${String(val.getMinutes()).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    function excelCellToDateStr(val, fallbackYear, monthIdx, dayNum) {
+      if (val instanceof Date && !isNaN(val)) {
+        return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
+      }
+      if (typeof val === 'number' && val > 20000) {
+        const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
+        return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+      }
+      if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val.trim())) {
+        return val.trim().slice(0, 10);
+      }
+      return `${fallbackYear}-${String(monthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+    }
+
+    function parseExcelArrayBuffer(arrayBuffer, fileName) {
+      const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true, cellNF: true, cellStyles: true });
+      originalWorkbook = wb;
+
+      let detectedYear = appState.year;
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      if (firstSheet && firstSheet['A1'] && firstSheet['A1'].v) {
+        const ym = String(firstSheet['A1'].v).match(/(20\d{2})/);
+        if (ym) detectedYear = parseInt(ym[1], 10);
+      }
+
+      const newMonths = buildEmptyYearData(detectedYear);
+
+      MONTHS_PL.forEach((mName, mIdx) => {
+        const ws = wb.Sheets[mName];
+        if (!ws) return;
+        const daysInMonth = new Date(detectedYear, mIdx + 1, 0).getDate();
+        const rows = [];
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const rIdx = 4 + d; // Excel rows 5..35
+          const aVal = ws[`A${rIdx}`]?.v;
+          const dateStr = excelCellToDateStr(aVal, detectedYear, mIdx, d);
+          const yMatch = dateStr.match(/^(\d{4})/);
+          if (yMatch) detectedYear = parseInt(yMatch[1], 10);
+
+          const dtObj = new Date(dateStr + 'T00:00:00');
+          const dayName = ws[`B${rIdx}`]?.v || DAYS_SHORT[dtObj.getDay()];
+          let dayType = ws[`C${rIdx}`]?.v || (dtObj.getDay() === 0 || dtObj.getDay() === 6 ? 'Weekend' : 'Roboczy');
+          let status = ws[`D${rIdx}`]?.v || (dayType === 'Roboczy' ? 'Praca' : 'Czas wolny od pracy');
+          const earlyStart = ws[`E${rIdx}`]?.v === 'Tak' ? 'Tak' : 'Nie';
+          const inTime = excelSerialToTimeStr(ws[`F${rIdx}`]?.v);
+          const outTime = excelSerialToTimeStr(ws[`G${rIdx}`]?.v);
+          let notes = ws[`N${rIdx}`]?.v != null ? String(ws[`N${rIdx}`].v) : '';
+
+          if (dateStr.endsWith('-12-24') && dayType === 'Roboczy' && status === 'Praca' && !inTime && !outTime) {
+            dayType = 'Święto';
+            status = 'Święto / Wolne';
+            if (!notes) notes = 'Wigilia Bożego Narodzenia';
+          }
+
+          rows.push({
+            dateStr,
+            dayName,
+            dayType,
+            status,
+            earlyStart,
+            inTime,
+            outTime,
+            notes
+          });
+        }
+        newMonths[mName] = rows;
+      });
+
+      appState.year = detectedYear;
+      appState.fileName = fileName;
+      appState.months = newMonths;
+      appState.dirty = false;
+      saveStateToLocalStorage();
+      renderAll();
+    }
+
+    function timeStrToExcelFraction(str) {
+      const mins = timeStrToMins(str);
+      if (mins === null) return null;
+      return mins / 1440;
+    }
+
+    function getExcelFormulasForRow(rNum) {
+      const cfg = getRoundingCfg();
+      const s = cfg.step;
+      let fIn, fOut;
+      if (!cfg.enabled || s <= 1) {
+        fIn = `IF(H${rNum}="","",H${rNum})`;
+        fOut = `IF(G${rNum}="","",G${rNum})`;
+      } else if (cfg.mode === 'nearest') {
+        fIn = `IF(H${rNum}="","",MROUND(H${rNum},TIME(0,${s},0)))`;
+        fOut = `IF(G${rNum}="","",MROUND(G${rNum},TIME(0,${s},0)))`;
+      } else if (cfg.mode === 'favor') {
+        fIn = `IF(H${rNum}="","",FLOOR(H${rNum},TIME(0,${s},0)))`;
+        fOut = `IF(G${rNum}="","",CEILING(G${rNum},TIME(0,${s},0)))`;
+      } else {
+        fIn = `IF(H${rNum}="","",CEILING(H${rNum},TIME(0,${s},0)))`;
+        fOut = `IF(G${rNum}="","",FLOOR(G${rNum},TIME(0,${s},0)))`;
+      }
+      return { fIn, fOut };
+    }
+
+    // --- EXCEL VISUAL STYLING HELPERS (XLSX-JS-STYLE) ---
+    const XL_STYLES = {
+      borderThin: {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      },
+      borderHeader: {
+        top: { style: 'thin', color: { rgb: '0B57D0' } },
+        bottom: { style: 'medium', color: { rgb: '0B57D0' } },
+        left: { style: 'thin', color: { rgb: '2563EB' } },
+        right: { style: 'thin', color: { rgb: '2563EB' } }
+      },
+      borderTotal: {
+        top: { style: 'medium', color: { rgb: '94A3B8' } },
+        bottom: { style: 'double', color: { rgb: '041E49' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      },
+      title: {
+        font: { name: 'Calibri', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { patternType: 'solid', fgColor: { rgb: '0B57D0' } },
+        alignment: { vertical: 'center', horizontal: 'left', indent: 1 }
+      },
+      subtitle: {
+        font: { name: 'Calibri', sz: 10, italic: true, color: { rgb: '1E3A8A' } },
+        fill: { patternType: 'solid', fgColor: { rgb: 'E8F0FE' } },
+        alignment: { vertical: 'center', horizontal: 'left', indent: 1 }
+      },
+      sectionTitle: {
+        font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: '041E49' } },
+        fill: { patternType: 'solid', fgColor: { rgb: 'D3E3FD' } },
+        alignment: { vertical: 'center', horizontal: 'left', indent: 1 }
+      },
+      header: {
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { patternType: 'solid', fgColor: { rgb: '1E3A8A' } },
+        alignment: { vertical: 'center', horizontal: 'center', wrapText: true }
+      },
+      totalRow: {
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '041E49' } },
+        fill: { patternType: 'solid', fgColor: { rgb: 'DCE6F7' } },
+        alignment: { vertical: 'center' }
+      }
+    };
+
+    function styleExcelCell(ws, addr, overrides = {}) {
+      if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+      const prev = ws[addr].s || {};
+      ws[addr].s = {
+        ...prev,
+        ...overrides,
+        font: { name: 'Calibri', sz: 10, ...(prev.font || {}), ...(overrides.font || {}) },
+        alignment: { vertical: 'center', ...(prev.alignment || {}), ...(overrides.alignment || {}) },
+        border: overrides.border || prev.border || XL_STYLES.borderThin
+      };
+    }
+
+    function mergeAndStyleBanner(ws, startCol, endCol, rowNum, styleObj, heightPt = 24) {
+      if (!ws['!merges']) ws['!merges'] = [];
+      const exists = ws['!merges'].some((m) => m.s.r === rowNum - 1 && m.e.r === rowNum - 1 && m.s.c === startCol && m.e.c === endCol);
+      if (!exists) {
+        ws['!merges'].push({ s: { r: rowNum - 1, c: startCol }, e: { r: rowNum - 1, c: endCol } });
+      }
+      for (let c = startCol; c <= endCol; c++) {
+        const addr = XLSX.utils.encode_cell({ r: rowNum - 1, c });
+        styleExcelCell(ws, addr, styleObj);
+      }
+      if (!ws['!rows']) ws['!rows'] = [];
+      ws['!rows'][rowNum - 1] = { hpt: heightPt };
+    }
+
+    function applyMonthSheetVisualFormatting(ws, rows, sched) {
+      if (!ws) return;
+      const maxCol = 14; // A (0) .. O (14)
+      ws['!cols'] = [
+        { wch: 13 }, // A: Data
+        { wch: 8 },  // B: Dzień
+        { wch: 12 }, // C: Rodzaj dnia
+        { wch: 28 }, // D: Status dnia
+        { wch: 15 }, // E: Wcześn. start
+        { wch: 14 }, // F: Wejście (wpisz)
+        { wch: 14 }, // G: Wyjście (wpisz)
+        { wch: 16 }, // H: Start po reg.
+        { wch: 21 }, // I: Wejście (zaokr.)
+        { wch: 21 }, // J: Wyjście (zaokr.)
+        { wch: 17 }, // K: Czas pracy
+        { wch: 18 }, // L: Do odrobienia
+        { wch: 22 }, // M: Weekend / Nadg.
+        { wch: 34 }, // N: Uwagi
+        { wch: 18 }  // O: Czas po 16:00
+      ];
+
+      if (!ws['!rows']) ws['!rows'] = [];
+      mergeAndStyleBanner(ws, 0, maxCol, 1, XL_STYLES.title, 26);
+      mergeAndStyleBanner(ws, 0, maxCol, 2, XL_STYLES.subtitle, 20);
+      ws['!rows'][2] = { hpt: 10 };
+      ws['!rows'][3] = { hpt: 28 };
+
+      // Header row 4
+      for (let c = 0; c <= maxCol; c++) {
+        const addr = XLSX.utils.encode_cell({ r: 3, c });
+        styleExcelCell(ws, addr, {
+          ...XL_STYLES.header,
+          border: XL_STYLES.borderHeader
+        });
+      }
+
+      // Data rows (5 .. 5 + rows.length - 1)
+      rows.forEach((r, idx) => {
+        const rNum = 5 + idx;
+        ws['!rows'][rNum - 1] = { hpt: 20 };
+        const m = calcDayMetrics(r);
+
+        let rowFillRgb = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
+        let rowFontRgb = '1E293B';
+        if (r.dayType === 'Święto') {
+          rowFillRgb = 'FFE4E6';
+          rowFontRgb = '881337';
+        } else if (r.dayType === 'Weekend') {
+          rowFillRgb = 'F1F5F9';
+          rowFontRgb = '475569';
+        } else if (r.status && r.status !== 'Praca') {
+          rowFillRgb = 'FEF9C3';
+          rowFontRgb = '713F12';
+        }
+
+        for (let c = 0; c <= maxCol; c++) {
+          const addr = XLSX.utils.encode_cell({ r: rNum - 1, c });
+          let alignH = 'center';
+          if (c === 3 || c === 13) alignH = 'left';
+          let cellFill = rowFillRgb;
+          let fontColor = rowFontRgb;
+          let isBold = (c === 0 || c === 10);
+
+          if ((c === 5 || c === 6) && r.dayType === 'Roboczy' && r.status === 'Praca') {
+            cellFill = 'EFF6FF';
+            fontColor = '0F172A';
+            isBold = true;
+          }
+          if (c === 10) {
+            if (m.workMins >= sched.dailyNormMins) {
+              cellFill = 'DCFCE7';
+              fontColor = '166534';
+            } else if (r.dayType === 'Roboczy' && r.status === 'Praca' && m.workMins > 0) {
+              cellFill = 'FEE2E2';
+              fontColor = '991B1B';
+            }
+          }
+          if (c === 11 && m.toMakeUpMins > 0) {
+            fontColor = 'DC2626';
+            isBold = true;
+          }
+          if ((c === 12 && m.overtimeOrWeekendMins > 0) || (c === 14 && m.after16Mins > 0)) {
+            fontColor = '0B57D0';
+            isBold = true;
+          }
+
+          styleExcelCell(ws, addr, {
+            fill: { patternType: 'solid', fgColor: { rgb: cellFill } },
+            font: { color: { rgb: fontColor }, bold: isBold },
+            alignment: { horizontal: alignH, vertical: 'center', wrapText: c === 13 }
+          });
+        }
+      });
+
+      // Style summary/total rows below data rows
+      const range = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : null;
+      if (range) {
+        const lastDataRow = 5 + rows.length - 1;
+        for (let r0 = lastDataRow; r0 <= range.e.r; r0++) {
+          const firstVal = String(ws[XLSX.utils.encode_cell({ r: r0, c: 0 })]?.v || '').toUpperCase();
+          const secVal = String(ws[XLSX.utils.encode_cell({ r: r0, c: 2 })]?.v || '').toUpperCase();
+          if (firstVal.includes('SUMA') || secVal.includes('SUMA')) {
+            ws['!rows'][r0] = { hpt: 23 };
+            for (let c = 0; c <= maxCol; c++) {
+              const addr = XLSX.utils.encode_cell({ r: r0, c });
+              styleExcelCell(ws, addr, {
+                ...XL_STYLES.totalRow,
+                border: XL_STYLES.borderTotal,
+                alignment: { horizontal: c === 2 ? 'left' : 'center', vertical: 'center' }
+              });
+            }
+          }
+        }
+      }
+    }
+
+    function applyAnnualSheetVisualFormatting(ws) {
+      if (!ws || !ws['!ref']) return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      const maxCol = Math.max(range.e.c, 14);
+      if (!ws['!rows']) ws['!rows'] = [];
+
+      mergeAndStyleBanner(ws, 0, maxCol, 1, XL_STYLES.title, 26);
+      mergeAndStyleBanner(ws, 0, maxCol, 2, XL_STYLES.subtitle, 20);
+
+      for (let r0 = 2; r0 <= range.e.r; r0++) {
+        const cellA = ws[XLSX.utils.encode_cell({ r: r0, c: 0 })];
+        const cellB = ws[XLSX.utils.encode_cell({ r: r0, c: 1 })];
+        const valA = cellA && cellA.v != null ? String(cellA.v).trim() : '';
+        if (!valA && (!cellB || cellB.v == null)) continue;
+
+        const upperA = valA.toUpperCase();
+        if ((upperA.includes('BILANS URLOP') || upperA.includes('ZESTAWIENIE MIESI') || upperA.includes('ZASADY')) && (!cellB || cellB.v == null)) {
+          mergeAndStyleBanner(ws, 0, maxCol, r0 + 1, XL_STYLES.sectionTitle, 22);
+          continue;
+        }
+        if (valA === 'Miesiąc' || valA === 'Rodzaj nieobecności') {
+          ws['!rows'][r0] = { hpt: 25 };
+          for (let c = 0; c <= maxCol; c++) {
+            const addr = XLSX.utils.encode_cell({ r: r0, c });
+            if (ws[addr] && ws[addr].v !== '') {
+              styleExcelCell(ws, addr, { ...XL_STYLES.header, border: XL_STYLES.borderHeader });
+            }
+          }
+          continue;
+        }
+        if (upperA.startsWith('RAZEM')) {
+          ws['!rows'][r0] = { hpt: 23 };
+          for (let c = 0; c <= maxCol; c++) {
+            const addr = XLSX.utils.encode_cell({ r: r0, c });
+            if (ws[addr] && ws[addr].v !== '') {
+              styleExcelCell(ws, addr, {
+                ...XL_STYLES.totalRow,
+                border: XL_STYLES.borderTotal,
+                alignment: { horizontal: c === 0 ? 'left' : 'right', vertical: 'center' }
+              });
+            }
+          }
+          continue;
+        }
+        ws['!rows'][r0] = { hpt: 20 };
+        const isBoldRow = valA.startsWith('Urlop wypoczynkowy (łącznie)');
+        const rowBg = isBoldRow ? 'EFF6FF' : (r0 % 2 === 1 ? 'F8FAFC' : 'FFFFFF');
+        for (let c = 0; c <= maxCol; c++) {
+          const addr = XLSX.utils.encode_cell({ r: r0, c });
+          if (ws[addr] && ws[addr].v !== undefined) {
+            const isLeft = c === 0 || (c === 4 && typeof ws[addr].v === 'string' && ws[addr].v.length > 10);
+            styleExcelCell(ws, addr, {
+              fill: { patternType: 'solid', fgColor: { rgb: rowBg } },
+              font: { bold: isBoldRow || c === 0, color: { rgb: c === 0 && MONTHS_PL.includes(valA) ? '0B57D0' : '1E293B' } },
+              alignment: { horizontal: isLeft ? 'left' : 'right', vertical: 'center', wrapText: isLeft }
+            });
+          }
+        }
+      }
+    }
+
+    function applyStyledTableSheet(ws, colWidths, rightAlignCols = [], boldFirstCol = true) {
+      if (!ws || !ws['!ref']) return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      const maxCol = range.e.c;
+      ws['!cols'] = colWidths;
+      if (!ws['!rows']) ws['!rows'] = [];
+
+      mergeAndStyleBanner(ws, 0, maxCol, 1, XL_STYLES.title, 26);
+      let headerR0 = 2;
+      const r3First = String(ws[XLSX.utils.encode_cell({ r: 2, c: 0 })]?.v || '');
+      const r4First = String(ws[XLSX.utils.encode_cell({ r: 3, c: 0 })]?.v || '');
+      if (!r3First && r4First) {
+        mergeAndStyleBanner(ws, 0, maxCol, 2, XL_STYLES.subtitle, 20);
+        ws['!rows'][2] = { hpt: 10 };
+        headerR0 = 3;
+      } else if (r3First && r4First) {
+        mergeAndStyleBanner(ws, 0, maxCol, 2, XL_STYLES.subtitle, 20);
+        headerR0 = 2;
+      }
+
+      ws['!rows'][headerR0] = { hpt: 26 };
+      for (let c = 0; c <= maxCol; c++) {
+        const addr = XLSX.utils.encode_cell({ r: headerR0, c });
+        styleExcelCell(ws, addr, { ...XL_STYLES.header, border: XL_STYLES.borderHeader });
+      }
+
+      for (let r0 = headerR0 + 1; r0 <= range.e.r; r0++) {
+        const firstVal = String(ws[XLSX.utils.encode_cell({ r: r0, c: 0 })]?.v || '').toUpperCase();
+        const isTotal = firstVal.startsWith('RAZEM') || firstVal.startsWith('SUMA');
+        ws['!rows'][r0] = { hpt: isTotal ? 23 : 20 };
+        const bg = isTotal ? 'DCE6F7' : ((r0 - headerR0) % 2 === 0 ? 'F8FAFC' : 'FFFFFF');
+        for (let c = 0; c <= maxCol; c++) {
+          const addr = XLSX.utils.encode_cell({ r: r0, c });
+          const isRight = rightAlignCols.includes(c);
+          styleExcelCell(ws, addr, {
+            fill: { patternType: 'solid', fgColor: { rgb: bg } },
+            font: {
+              bold: isTotal || (boldFirstCol && c === 0),
+              color: { rgb: isTotal ? '041E49' : '1E293B' }
+            },
+            border: isTotal ? XL_STYLES.borderTotal : XL_STYLES.borderThin,
+            alignment: {
+              horizontal: isRight ? 'right' : 'left',
+              vertical: 'center',
+              wrapText: c === maxCol
+            }
+          });
+        }
+      }
+    }
+
+    function buildAnnualSummaryWorksheet(year) {
+      const data = collectAnnualStatsData();
+      const t = data.totals;
+      const sched = getWorkScheduleCfg();
+
+      const aoa = [
+        [`EWIDENCJA CZASU PRACY I URLOPÓW – PODSUMOWANIE ROCZNE (${year})`],
+        [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Start od ${sched.startStr} (chyba że zgłoszono wcześniej) • ${getRoundingShortSummary()} • Norma: ${sched.normStr} (${sched.contractLabel})`],
+        [],
+        ['ZESTAWIENIE MIESIĘCZNE CZASU PRACY I NIEOBECNOŚCI'],
+        [
+          'Miesiąc', 'Dni rob.', 'Nominał [hh:mm]', 'Praca rob. [hh:mm]', 'Weekendy [hh:mm]',
+          'Łącznie [hh:mm]', 'Do odrob. [hh:mm]', 'Bilans [hh:mm]',
+          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Bezpł.', 'L4', `Po ${sched.endStr} [hh:mm]`
+        ]
+      ];
+
+      data.perMonth.forEach(({ mName, s }) => {
+        aoa.push([
+          mName,
+          s.workDaysCount,
+          minsToHHMM(s.nominalMins),
+          minsToHHMM(s.workedWorkdaysMins),
+          minsToHHMM(s.workedWeekendMins),
+          minsToHHMM(s.totalWorkedMins),
+          minsToHHMM(s.monthToMakeUpMins),
+          minsToHHMM(s.monthBalanceMins, true),
+          s.vacRegular,
+          s.vacOnDemand,
+          s.childCare,
+          s.forceMajeure,
+          s.unpaidLeave,
+          s.sickLeaveL4,
+          minsToHHMM(s.sumAfter16Mins)
+        ]);
+      });
+
+      aoa.push([
+        `RAZEM ROK ${year}`,
+        t.totWorkDays,
+        minsToHHMM(t.totNominal),
+        minsToHHMM(t.totWorkRob),
+        minsToHHMM(t.totWeekend),
+        minsToHHMM(t.totWorked),
+        minsToHHMM(t.totMakeUp),
+        minsToHHMM(t.totBalance, true),
+        t.totVacReg,
+        t.totVacDemand,
+        t.totCare,
+        t.totForce,
+        t.totUnpaid,
+        t.totL4,
+        minsToHHMM(t.totAfter16)
+      ]);
+
+      aoa.push([]);
+      aoa.push(['BILANS URLOPÓW I NIEOBECNOŚCI']);
+      aoa.push(['Rodzaj nieobecności', 'Pula', 'Wykorz.', 'Pozostało', 'Uwagi']);
+      data.leaveRows.forEach((lr) => {
+        aoa.push(lr);
+      });
+
+      const wsSum = XLSX.utils.aoa_to_sheet(aoa);
+      wsSum['!cols'] = [
+        { wch: 36 }, { wch: 10 }, { wch: 16 }, { wch: 17 }, { wch: 17 },
+        { wch: 16 }, { wch: 17 }, { wch: 16 }, { wch: 12 }, { wch: 10 },
+        { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 8 }, { wch: 17 }
+      ];
+      applyAnnualSheetVisualFormatting(wsSum);
+      return wsSum;
+    }
+
+    function buildUpdatedWorkbookBuffer() {
+      const wb = originalWorkbook || createWorkbookFromScratch(appState.year);
+      const empLabel = getEmployeeReportLabel();
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+
+      MONTHS_PL.forEach((mName) => {
+        const ws = wb.Sheets[mName];
+        if (!ws) return;
+        if (ws['H4']) ws['H4'].v = `Start po reg. ${sched.startStr}`;
+        if (ws['I4']) ws['I4'].v = colLabels.inLabel;
+        if (ws['J4']) ws['J4'].v = colLabels.outLabel;
+        if (ws['O4']) ws['O4'].v = `Czas po ${sched.endStr} [hh:mm]`;
+        if (empLabel && ws['A2']) {
+          const curA2 = String(ws['A2'].v || '');
+          if (!curA2.includes(empLabel)) {
+            ws['A2'].v = curA2 ? `${empLabel} • ${curA2}` : empLabel;
+          }
+        }
+
+        const rows = appState.months[mName] || [];
+        rows.forEach((r, idx) => {
+          const rIdx = 5 + idx;
+          ws[`C${rIdx}`] = { t: 's', v: r.dayType };
+          ws[`D${rIdx}`] = { t: 's', v: r.status };
+          ws[`E${rIdx}`] = { t: 's', v: r.earlyStart };
+
+          const fFrac = timeStrToExcelFraction(r.inTime);
+          if (fFrac !== null) {
+            ws[`F${rIdx}`] = { t: 'n', v: fFrac, z: 'hh:mm' };
+          } else {
+            delete ws[`F${rIdx}`];
+          }
+
+          const gFrac = timeStrToExcelFraction(r.outTime);
+          if (gFrac !== null) {
+            ws[`G${rIdx}`] = { t: 'n', v: gFrac, z: 'hh:mm' };
+          } else {
+            delete ws[`G${rIdx}`];
+          }
+
+          // Update H, I, J, L, M, O formulas so Excel matches schedule & rounding settings
+          ws[`H${rIdx}`] = { t: 'n', f: `IF(OR(F${rIdx}="",G${rIdx}=""),"",IF(E${rIdx}="Tak",F${rIdx},MAX(F${rIdx},TIME(${sched.startHour},0,0))))`, z: 'hh:mm' };
+          const { fIn, fOut } = getExcelFormulasForRow(rIdx);
+          ws[`I${rIdx}`] = { t: 'n', f: fIn, z: 'hh:mm' };
+          ws[`J${rIdx}`] = { t: 'n', f: fOut, z: 'hh:mm' };
+          ws[`L${rIdx}`] = { t: 'n', f: `IF(AND(C${rIdx}="Roboczy",D${rIdx}="Praca"),MAX(0,TIME(${sched.dailyHours},0,0)-K${rIdx}),0)`, z: 'hh:mm' };
+          ws[`M${rIdx}`] = { t: 'n', f: `IF(C${rIdx}="Roboczy",MAX(0,K${rIdx}-TIME(${sched.dailyHours},0,0)),K${rIdx})`, z: 'hh:mm' };
+          ws[`O${rIdx}`] = { t: 'n', f: `IF(OR(I${rIdx}="",J${rIdx}=""),0,MAX(0,ROUND((J${rIdx}-MAX(I${rIdx},TIME(${sched.endHour},0,0)))*1440,0)/1440))`, z: 'hh:mm' };
+
+          if (r.notes && r.notes.trim() !== '') {
+            ws[`N${rIdx}`] = { t: 's', v: r.notes };
+          } else {
+            delete ws[`N${rIdx}`];
+          }
+        });
+
+        applyMonthSheetVisualFormatting(ws, rows, sched);
+      });
+
+      wb.Sheets['Podsumowanie Roczne'] = buildAnnualSummaryWorksheet(appState.year);
+      if (!wb.SheetNames.includes('Podsumowanie Roczne')) {
+        wb.SheetNames.unshift('Podsumowanie Roczne');
+      }
+
+      return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    }
+
+    function createWorkbookFromScratch(year) {
+      const wb = XLSX.utils.book_new();
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+      const wsSum = buildAnnualSummaryWorksheet(year);
+      XLSX.utils.book_append_sheet(wb, wsSum, 'Podsumowanie Roczne');
+
+      MONTHS_PL.forEach((mName) => {
+        const rows = appState.months[mName] || [];
+        const aoa = [
+          [`EWIDENCJA CZASU PRACY – ${mName.toUpperCase()} ${year} (GODZINY I MINUTY)`],
+          [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Start od ${sched.startStr} (chyba że 'Zgłoszony wcześn. start' = Tak) • ${getRoundingShortSummary()} • Norma: ${sched.normStr}`],
+          [],
+          ['Data', 'Dzień', 'Rodzaj dnia', 'Status dnia', 'Zgłoszony wcześn. start?', 'Wejście (wpisz)', 'Wyjście (wpisz)', `Start po reg. ${sched.startStr}`, colLabels.inLabel, colLabels.outLabel, 'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]', 'Weekend / Nadgodziny [hh:mm]', 'Uwagi', `Czas po ${sched.endStr} [hh:mm]`]
+        ];
+        rows.forEach((r, idx) => {
+          const rNum = 5 + idx;
+          const { fIn, fOut } = getExcelFormulasForRow(rNum);
+          aoa.push([
+            r.dateStr, r.dayName, r.dayType, r.status, r.earlyStart, null, null,
+            { f: `IF(OR(F${rNum}="",G${rNum}=""),"",IF(E${rNum}="Tak",F${rNum},MAX(F${rNum},TIME(${sched.startHour},0,0))))` },
+            { f: fIn },
+            { f: fOut },
+            { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-I${rNum})*1440,0)/1440))` },
+            { f: `IF(AND(C${rNum}="Roboczy",D${rNum}="Praca"),MAX(0,TIME(${sched.dailyHours},0,0)-K${rNum}),0)` },
+            { f: `IF(C${rNum}="Roboczy",MAX(0,K${rNum}-TIME(${sched.dailyHours},0,0)),K${rNum})` },
+            r.notes || '',
+            { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-MAX(I${rNum},TIME(${sched.endHour},0,0)))*1440,0)/1440))` }
+          ]);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        applyMonthSheetVisualFormatting(ws, rows, sched);
+        XLSX.utils.book_append_sheet(wb, ws, mName);
+      });
+      return wb;
+    }
+
+    async function overwriteOrSaveExcel(silent = false) {
+      const outBuf = buildUpdatedWorkbookBuffer();
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        if (activeFileHandle && activeFileHandle.nativeUri) {
+          try {
+            await window.AndroidFileHelper.overwriteNativeUri(activeFileHandle.nativeUri, outBuf);
+            appState.dirty = false;
+            saveStateToLocalStorage();
+            document.getElementById('unsavedDot').classList.add('hidden');
+            if (!silent) showToast(`Nadpisano plik: ${appState.fileName}`);
+            return;
+          } catch (err) {
+            if (!silent) showToast('Nie udało się nadpisać pliku — wybierz lokalizację zapisu');
+          }
+        }
+        try {
+          const targetName = appendEmployeeToFileName(appState.fileName || `EwidencjaCzasuPracy_${appState.year}.xlsx`);
+          const saved = await window.AndroidFileHelper.saveWithSystemPicker(targetName, outBuf, mimeType);
+          if (saved && saved.cancelled) {
+            if (!silent) showToast('Anulowano zapis pliku');
+            return;
+          }
+          if (saved && saved.uri) {
+            activeFileHandle = { name: saved.name || targetName, nativeUri: saved.uri };
+            await saveFileHandleToIDB(activeFileHandle);
+            appState.fileName = saved.name || targetName;
+            appState.dirty = false;
+            saveStateToLocalStorage();
+            renderAll();
+            setConnectedBannerState(appState.fileName);
+            if (!silent) showToast(`Zapisano i połączono: ${appState.fileName}`);
+          }
+        } catch (err) {
+          if (!silent) showToast('Błąd zapisu pliku na urządzeniu');
+        }
+        return;
+      }
+      if (activeFileHandle && activeFileHandle.createWritable) {
+        try {
+          const writable = await activeFileHandle.createWritable();
+          await writable.write(outBuf);
+          await writable.close();
+          appState.dirty = false;
+          saveStateToLocalStorage();
+          document.getElementById('unsavedDot').classList.add('hidden');
+          if (!silent) showToast(`Nadpisano plik: ${appState.fileName}`);
+          return;
+        } catch (err) {
+          if (!silent) showToast('Brak uprawnień do nadpisania — zapisuję jako kopię');
+        }
+      }
+      saveAsCopyExcel(outBuf);
+    }
+
+    async function saveAsCopyExcel(existingBuf = null) {
+      const outBuf = existingBuf || buildUpdatedWorkbookBuffer();
+      const fileName = appendEmployeeToFileName(appState.fileName || `EwidencjaCzasuPracy_${appState.year}.xlsx`);
+      const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          const res = await window.AndroidFileHelper.saveFile(fileName, outBuf, mimeType);
+          if (res && res.cancelled) {
+            showToast('Anulowano zapis kopii');
+            return;
+          }
+          appState.dirty = false;
+          saveStateToLocalStorage();
+          document.getElementById('unsavedDot').classList.add('hidden');
+          showToast(`Zapisano plik: ${res && res.name ? res.name : fileName}`);
+        } catch (err) {
+          showToast('Nie udało się zapisać pliku Excel na urządzeniu');
+        }
+        return;
+      }
+
+      const blob = new Blob([outBuf], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      appState.dirty = false;
+      saveStateToLocalStorage();
+      document.getElementById('unsavedDot').classList.add('hidden');
+      showToast(`Pobrano: ${a.download}`);
+    }
+
+    async function saveXlsxWorkbookFile(wb, fileName) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const wbBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+        const res = await window.AndroidFileHelper.saveFile(
+          fileName,
+          wbBase64,
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+        return !(res && res.cancelled);
+      }
+      XLSX.writeFile(wb, fileName);
+      return true;
+    }
+
+    async function saveCurrentViewPdf() {
+      if (appState.activeTab === 'Podsumowanie Roczne') {
+        await exportAnnualReportPdf();
+      } else {
+        await exportMonthReportPdf();
+      }
+    }
+
+    async function saveHtml2PdfOrBlob(worker, fileName) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const pdfBuffer = await worker.outputPdf('arraybuffer');
+        const res = await window.AndroidFileHelper.saveFile(fileName, pdfBuffer, 'application/pdf');
+        return !(res && res.cancelled);
+      }
+      await worker.save();
+      return true;
+    }
+
+    async function saveJsPdfDoc(doc, fileName) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const pdfBuffer = doc.output('arraybuffer');
+        const res = await window.AndroidFileHelper.saveFile(fileName, pdfBuffer, 'application/pdf');
+        return !(res && res.cancelled);
+      }
+      doc.save(fileName);
+      return true;
+    }
+
+    // --- DEDICATED EXPORT: AFTER 16:00 & EARLY START REPORT (XLSX + PDF) ---
+    async function exportAfter16Excel() {
+      const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
+      const summary = calcMonthSummary(mName);
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+
+      const aoa = [
+        [`WYKAZ DNI Z PRACĄ PO GODZ. ${sched.endStr} ORAZ ZGŁOSZONYM WCZEŚNIEJSZYM STARTEM – ${mName.toUpperCase()} ${appState.year}`],
+        [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Reguła czasu: Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()}`],
+        ['Lp.', 'Data', 'Dzień', colLabels.inLabel, colLabels.outLabel, `Czas przed ${sched.startStr} [hh:mm]`, `Czas po ${sched.endStr} [hh:mm]`, `Razem przed ${sched.startHour} / po ${sched.endHour} [hh:mm]`, 'Uwagi']
+      ];
+
+      summary.after16Rows.forEach((item) => {
+        aoa.push([
+          item.lp,
+          item.dateStr,
+          item.dayName,
+          item.inEffStr,
+          item.outEffStr,
+          minsToHHMM(item.before8Mins),
+          minsToHHMM(item.after16Mins),
+          minsToHHMM(item.totalExtraMins),
+          item.notes
+        ]);
+      });
+
+      aoa.push([
+        'RAZEM',
+        '',
+        `${summary.after16DaysCount} dni`,
+        '',
+        '',
+        minsToHHMM(summary.sumBefore8Mins),
+        minsToHHMM(summary.sumAfter16Mins),
+        minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins),
+        ''
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      applyStyledTableSheet(
+        ws,
+        [
+          { wch: 7 }, { wch: 13 }, { wch: 9 }, { wch: 22 }, { wch: 22 },
+          { wch: 22 }, { wch: 20 }, { wch: 24 }, { wch: 36 }
+        ],
+        [5, 6, 7],
+        true
+      );
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `Wykaz_${mName}`);
+
+      const safeMonth = mName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
+      const fileName = appendEmployeeToFileName(`Wykaz_po16_${safeMonth}_${appState.year}.xlsx`);
+      await saveXlsxWorkbookFile(wb, fileName);
+      showToast(`Zapisano wykaz Excel: ${fileName}`);
+    }
+
+    function stripPlDiacritics(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/ł/g, 'l')
+        .replace(/Ł/g, 'L');
+    }
+
+    async function buildJsPdfFallback(mName, summary, colLabels, fileName) {
+      const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+      if (!JsPdfCtor) return false;
+      const sched = getWorkScheduleCfg();
+      const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const startX = 10;
+
+      // Title banner: light blue fill, black text
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.rect(startX, 8, 277, 13, 'F');
+      doc.rect(startX, 8, 277, 13, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PO GODZ. ${sched.endStr} ORAZ ZGLOSZONYM WCZESNIEJSZYM STARTEM`), startX + 3, 16);
+
+      // Subtitle bar: very light slate fill, black text
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(startX, 21.5, 277, 6.5, 'F');
+      doc.rect(startX, 21.5, 277, 6.5, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(
+        stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Okres: ${mName} ${appState.year} | Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Data: ${new Date().toLocaleDateString('pl-PL')}`),
+        startX + 3,
+        25.8
+      );
+
+      const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), `Przed ${sched.startStr}`, `Po ${sched.endStr}`, 'Razem', 'Uwagi'];
+      const colWidths = [11, 24, 15, 34, 34, 24, 24, 24, 87];
+      let y = 30;
+
+      // Table header row: light blue (#BAE6FD), black bold text
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      let x = startX;
+      headers.forEach((h, i) => {
+        doc.setFillColor(186, 230, 253);
+        doc.rect(x, y, colWidths[i], 7, 'F');
+        doc.rect(x, y, colWidths[i], 7, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1.5, y + 4.6);
+        x += colWidths[i];
+      });
+      y += 7;
+
+      const dataRows = summary.after16Rows.length === 0
+        ? [['-', 'Brak wpisow w wybranym miesiacu', '', '', '', '', '', '', '']]
+        : summary.after16Rows.map((item) => [
+            String(item.lp),
+            item.dateStr,
+            stripPlDiacritics(item.dayName),
+            item.inEffStr,
+            item.outEffStr,
+            minsToHHMM(item.before8Mins),
+            minsToHHMM(item.after16Mins),
+            minsToHHMM(item.totalExtraMins),
+            stripPlDiacritics(item.notes)
+          ]);
+
+      dataRows.push([
+        'RAZEM',
+        '',
+        stripPlDiacritics(`${summary.after16DaysCount} dni`),
+        '',
+        '',
+        minsToHHMM(summary.sumBefore8Mins),
+        minsToHHMM(summary.sumAfter16Mins),
+        minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins),
+        ''
+      ]);
+
+      dataRows.forEach((r, rIdx) => {
+        if (y > 192) {
+          doc.addPage();
+          y = 14;
+        }
+        const isTotal = rIdx === dataRows.length - 1;
+        const isEmpty = summary.after16Rows.length === 0 && rIdx === 0;
+        doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
+        doc.setFontSize(isTotal ? 8.2 : 8);
+        x = startX;
+        r.forEach((cell, cIdx) => {
+          let fillRgb = [255, 255, 255];
+          if (isTotal) {
+            fillRgb = [219, 234, 254];
+          } else if (isEmpty) {
+            fillRgb = [248, 250, 252];
+          } else {
+            const zebra = rIdx % 2 === 1;
+            if (cIdx === 7) {
+              fillRgb = [236, 253, 245];
+            } else if (cIdx === 5 || cIdx === 6) {
+              fillRgb = zebra ? [239, 246, 255] : [248, 250, 252];
+            } else {
+              fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
+            }
+          }
+          doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(x, y, colWidths[cIdx], 6.5, 'F');
+          doc.rect(x, y, colWidths[cIdx], 6.5, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(String(cell || '').slice(0, 46), x + 1.5, y + 4.4);
+          x += colWidths[cIdx];
+        });
+        y += 6.5;
+      });
+
+      doc.setFont('helvetica', 'normal');
+      const saved = await saveJsPdfDoc(doc, fileName);
+      showToast(saved ? `Zapisano PDF: ${fileName}` : 'Anulowano zapis PDF');
+      return true;
+    }
+
+    async function exportAfter16Pdf() {
+      const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
+      const summary = calcMonthSummary(mName);
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+      const safeMonth = stripPlDiacritics(mName);
+      const fileName = appendEmployeeToFileName(`Wykaz_po16_${safeMonth}_${appState.year}.pdf`);
+
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          const ok = await buildJsPdfFallback(mName, summary, colLabels, fileName);
+          if (!ok) showToast('Brak biblioteki jsPDF do zapisu PDF');
+        } catch (err) {
+          showToast('Błąd zapisu PDF: ' + (err && err.message ? err.message : err));
+        }
+        return;
+      }
+
+      const rowsHtml = summary.after16Rows.length === 0
+        ? `<tr><td colspan="9" style="text-align:center;padding:12px;border:1px solid #cbd5e1;">Brak wpisów w wybranym miesiącu</td></tr>`
+        : summary.after16Rows.map((item) => `
+          <tr>
+            <td style="border:1px solid #cbd5e1;padding:6px;">${item.lp}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${item.dateStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;">${item.dayName}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;">${item.inEffStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;">${item.outEffStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(item.before8Mins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(item.after16Mins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;font-weight:bold;">${minsToHHMM(item.totalExtraMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:6px;">${item.notes}</td>
+          </tr>
+        `).join('');
+
+      const host = document.createElement('div');
+      host.style.position = 'fixed';
+      host.style.left = '0';
+      host.style.top = '0';
+      host.style.width = '1050px';
+      host.style.background = '#FFFFFF';
+      host.style.zIndex = '-1';
+      host.style.opacity = '1';
+      host.style.pointerEvents = 'none';
+
+      const wrapper = document.createElement('div');
+      wrapper.style.padding = '16px';
+      wrapper.style.width = '1020px';
+      wrapper.style.background = '#FFFFFF';
+      wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
+      wrapper.style.color = '#111827';
+      wrapper.innerHTML = `
+        <h2 style="font-size:15px;margin:0 0 4px 0;color:#0B57D0;">WYKAZ DNI Z PRACĄ PO GODZ. ${sched.endStr} ORAZ ZGŁOSZONYM WCZEŚNIEJSZYM STARTEM</h2>
+        <p style="font-size:12px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Okres: <strong>${mName} ${appState.year}</strong> • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;background:#FFFFFF;">
+          <thead>
+            <tr style="background:#EDF2FA;color:#041E49;">
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Lp.</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Data</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Dzień</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${colLabels.inLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${colLabels.outLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Przed ${sched.startStr}</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Po ${sched.endStr}</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Razem</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Uwagi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+            <tr style="background:#EDF2FA;font-weight:bold;">
+              <td style="border:1px solid #cbd5e1;padding:6px;">RAZEM</td>
+              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:6px;">${summary.after16DaysCount} dni</td>
+              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(summary.sumBefore8Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      host.appendChild(wrapper);
+      document.body.appendChild(host);
+
+      try {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (typeof html2pdf === 'function') {
+          const saved = await saveHtml2PdfOrBlob(html2pdf().set({
+            margin: 10,
+            filename: fileName,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#FFFFFF',
+              scrollX: 0,
+              scrollY: 0,
+              windowWidth: 1050
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+          }).from(wrapper), fileName);
+          showToast(saved ? `Zapisano PDF: ${fileName}` : 'Anulowano zapis PDF');
+        } else if (await buildJsPdfFallback(mName, summary, colLabels, fileName)) {
+          showToast(`Zapisano PDF: ${fileName}`);
+        }
+      } catch (err) {
+        if (await buildJsPdfFallback(mName, summary, colLabels, fileName)) {
+          showToast(`Zapisano PDF: ${fileName}`);
+        } else {
+          showToast('Błąd podczas generowania PDF');
+        }
+      } finally {
+        if (host.parentNode) host.parentNode.removeChild(host);
+      }
+    }
+
+    // --- EXACT MONTHLY & ANNUAL REPORT EXPORTERS (.XLSX + .PDF) ---
+    function collectAnnualStatsData() {
+      let totWorkDays = 0, totNominal = 0, totWorkRob = 0, totWeekend = 0, totWorked = 0, totMakeUp = 0, totBalance = 0;
+      let totVacReg = 0, totVacDemand = 0, totSatHolidayOff = 0, totCare = 0, totForce = 0, totUnpaid = 0, totL4 = 0, totChildL4 = 0;
+      let totAfter16 = 0, totBefore8 = 0, totAfter16Days = 0;
+
+      const perMonth = MONTHS_PL.map((mName) => {
+        const s = calcMonthSummary(mName);
+        totWorkDays += s.workDaysCount;
+        totNominal += s.nominalMins;
+        totWorkRob += s.workedWorkdaysMins;
+        totWeekend += s.workedWeekendMins;
+        totWorked += s.totalWorkedMins;
+        totMakeUp += s.monthToMakeUpMins;
+        totBalance += s.monthBalanceMins;
+        totVacReg += s.vacRegular;
+        totVacDemand += s.vacOnDemand;
+        totSatHolidayOff += s.satHolidayOff;
+        totCare += s.childCare;
+        totForce += s.forceMajeure;
+        totUnpaid += s.unpaidLeave;
+        totL4 += s.sickLeaveL4;
+        totChildL4 += s.sickLeaveChildL4;
+        totAfter16 += s.sumAfter16Mins;
+        totBefore8 += s.sumBefore8Mins;
+        totAfter16Days += s.after16DaysCount;
+        return { mName, s };
+      });
+
+      const totVacAll = totVacReg + totVacDemand;
+      const satHolidays = getSaturdayHolidaysInfo(appState.year);
+      const satPool = satHolidays.length;
+      const satNote = satPool > 0
+        ? `Art. 130 § 2 KP (${satHolidays.map((h) => `${h.dateStr} – ${h.name}`).join(', ')})`
+        : `Art. 130 § 2 KP (w roku ${appState.year} brak świąt przypadających w sobotę)`;
+
+      const leaveRows = [
+        ['Urlop wypoczynkowy (łącznie)', getVacationQuota(), totVacAll, getVacationQuota() - totVacAll, `Zawiera urlop zwykły oraz na żądanie (limit: ${getVacationQuota()} dni)`],
+        ['  • w tym: Urlop wypoczynkowy zwykły', '-', totVacReg, '-', 'Zliczany z arkuszy miesięcznych'],
+        ['  • w tym: Urlop na żądanie (max 4 dni)', 4, totVacDemand, 4 - totVacDemand, `Wchodzi w pulę ${getVacationQuota()} dni urlopu wypoczynkowego`],
+        ['Dzień wolny za święto w sobotę (art. 130 § 2 KP)', satPool, totSatHolidayOff, satPool - totSatHolidayOff, satNote],
+        ['Opieka nad dzieckiem (art. 188 KP)', 2, totCare, 2 - totCare, '2 dni w roku kalendarzowym'],
+        ['Konieczność wyższa (siła wyższa)', 2, totForce, 2 - totForce, '2 dni w roku kalendarzowym (art. 148¹ KP)'],
+        ['Urlop bezpłatny', '-', totUnpaid, '-', 'Nie pomniejsza puli wypoczynkowej'],
+        ['Zwolnienie lekarskie (L4)', '-', totL4 + totChildL4, '-', 'Zliczane na podstawie wpisów L4 (w tym L4 na dziecko)'],
+        ['  • w tym: zwolnienie lekarskie (L4 na dziecko)', '-', totChildL4, '-', 'Zliczane na podstawie wpisów L4 na dziecko']
+      ];
+
+      return {
+        perMonth,
+        leaveRows,
+        totals: {
+          totWorkDays, totNominal, totWorkRob, totWeekend, totWorked, totMakeUp, totBalance,
+          totVacReg, totVacDemand, totCare, totForce, totUnpaid, totL4, totChildL4,
+          totAfter16, totBefore8, totAfter16Days
+        }
+      };
+    }
+
+    async function exportMonthReportExcel() {
+      const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
+      const rows = appState.months[mName] || [];
+      const summary = calcMonthSummary(mName);
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Szczegółowy wykaz dni miesiąca (pełne dane A-O)
+      const detailAoa = [
+        [`RAPORT MIESIĘCZNY – ${mName.toUpperCase()} ${appState.year}`],
+        [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Plik źródłowy: ${appState.fileName} • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}`],
+        [],
+        [
+          'Data', 'Dzień', 'Rodzaj dnia', 'Status dnia', 'Zgłoszony wcześn. start?',
+          'Wejście (wpisz)', 'Wyjście (wpisz)', `Start po reg. ${sched.startStr}`,
+          colLabels.inLabel, colLabels.outLabel,
+          'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]', 'Weekend / Nadgodziny [hh:mm]',
+          `Czas po ${sched.endStr} [hh:mm]`, 'Uwagi'
+        ]
+      ];
+
+      rows.forEach((r) => {
+        const m = calcDayMetrics(r);
+        detailAoa.push([
+          r.dateStr,
+          r.dayName,
+          r.dayType,
+          r.status,
+          r.earlyStart,
+          r.inTime || '',
+          r.outTime || '',
+          m.hStr || '',
+          m.iStr || '',
+          m.jStr || '',
+          minsToHHMM(m.workMins),
+          minsToHHMM(m.toMakeUpMins),
+          minsToHHMM(m.overtimeOrWeekendMins),
+          minsToHHMM(m.after16Mins),
+          r.notes || ''
+        ]);
+      });
+
+      detailAoa.push([
+        'SUMA', '', '', '', '', '', '', '', '', '',
+        minsToHHMM(summary.totalWorkedMins),
+        minsToHHMM(summary.sumColL),
+        minsToHHMM(summary.sumColM),
+        minsToHHMM(summary.sumAfter16Mins),
+        ''
+      ]);
+
+      const wsDetail = XLSX.utils.aoa_to_sheet(detailAoa);
+      applyStyledTableSheet(
+        wsDetail,
+        [
+          { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 26 }, { wch: 15 },
+          { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 21 }, { wch: 21 },
+          { wch: 16 }, { wch: 17 }, { wch: 21 }, { wch: 17 }, { wch: 34 }
+        ],
+        [10, 11, 12, 13],
+        true
+      );
+      rows.forEach((r, idx) => {
+        const rNum = 5 + idx;
+        const m = calcDayMetrics(r);
+        if (r.dayType === 'Święto' || r.dayType === 'Weekend') {
+          const bg = r.dayType === 'Święto' ? 'FFE4E6' : 'F1F5F9';
+          for (let c = 0; c <= 14; c++) {
+            styleExcelCell(wsDetail, XLSX.utils.encode_cell({ r: rNum - 1, c }), {
+              fill: { patternType: 'solid', fgColor: { rgb: bg } }
+            });
+          }
+        }
+        if (m.workMins >= sched.dailyNormMins) {
+          styleExcelCell(wsDetail, XLSX.utils.encode_cell({ r: rNum - 1, c: 10 }), {
+            fill: { patternType: 'solid', fgColor: { rgb: 'DCFCE7' } },
+            font: { bold: true, color: { rgb: '166534' } }
+          });
+        } else if (r.dayType === 'Roboczy' && r.status === 'Praca' && m.workMins > 0) {
+          styleExcelCell(wsDetail, XLSX.utils.encode_cell({ r: rNum - 1, c: 10 }), {
+            fill: { patternType: 'solid', fgColor: { rgb: 'FEE2E2' } },
+            font: { bold: true, color: { rgb: '991B1B' } }
+          });
+        }
+      });
+      XLSX.utils.book_append_sheet(wb, wsDetail, `Ewidencja_${mName}`);
+
+      // Sheet 2: Podsumowanie miesiąca
+      const sumAoa = [
+        [`PODSUMOWANIE MIESIĄCA – ${mName.toUpperCase()} ${appState.year}`],
+        [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}${getRoundingShortSummary()}`],
+        ['Wskaźnik', 'Wartość'],
+        ['Dni robocze w miesiącu', summary.workDaysCount],
+        ['Nominalny czas pracy [hh:mm]', minsToHHMM(summary.nominalMins)],
+        ['Przepracowane w dni robocze [hh:mm]', minsToHHMM(summary.workedWorkdaysMins)],
+        ['Praca w weekendy (dodatkowa) [hh:mm]', minsToHHMM(summary.workedWeekendMins)],
+        ['Łącznie przepracowany czas [hh:mm]', minsToHHMM(summary.totalWorkedMins)],
+        ['Czas do odrobienia w miesiącu [hh:mm]', minsToHHMM(summary.monthToMakeUpMins)],
+        ['Bilans czasu (praca vs nominał) [hh:mm]', minsToHHMM(summary.monthBalanceMins, true)],
+        ['Urlop wypoczynkowy (dni)', summary.vacRegular],
+        ['Urlop na żądanie (dni)', summary.vacOnDemand],
+        ['Opieka nad dzieckiem (dni)', summary.childCare],
+        ['Konieczność wyższa (dni)', summary.forceMajeure],
+        ['Urlop bezpłatny (dni)', summary.unpaidLeave],
+        ['Zwolnienie lekarskie L4 (dni)', summary.sickLeaveL4],
+        [`Dni z pełnym wymiarem (≥ ${sched.normStr})`, summary.fullDaysCount],
+        [`Dni poniżej normy (< ${sched.normStr}, Praca)`, summary.underNormDaysCount],
+        [`Dni po ${sched.endStr} / wcześn. start`, summary.after16DaysCount],
+        [`Łączny czas po ${sched.endStr} [hh:mm]`, minsToHHMM(summary.sumAfter16Mins)],
+        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)]
+      ];
+      const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+      applyStyledTableSheet(wsSum, [{ wch: 44 }, { wch: 22 }], [1], false);
+      XLSX.utils.book_append_sheet(wb, wsSum, 'Podsumowanie');
+
+      const safeMonth = stripPlDiacritics(mName);
+      const fileName = appendEmployeeToFileName(`Raport_miesieczny_${safeMonth}_${appState.year}.xlsx`);
+      await saveXlsxWorkbookFile(wb, fileName);
+      showToast(`Zapisano raport Excel: ${fileName}`);
+    }
+
+    async function buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName) {
+      const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+      if (!JsPdfCtor) return false;
+      const sched = getWorkScheduleCfg();
+      const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const startX = 10;
+
+      // Header block: light blue banner + light slate info bar, black text
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11.5);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.rect(startX, 8, 277, 11.5, 'F');
+      doc.rect(startX, 8, 277, 11.5, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(stripPlDiacritics(`RAPORT MIESIECZNY - ${mName.toUpperCase()} ${appState.year}`), startX + 2.5, 15);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(startX, 20, 277, 5.8, 'F');
+      doc.rect(startX, 20, 277, 5.8, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(
+        stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Praca: ${minsToHHMM(summary.totalWorkedMins)}/${minsToHHMM(summary.nominalMins)} | Do odrob.: ${minsToHHMM(summary.monthToMakeUpMins)} | Bilans: ${minsToHHMM(summary.monthBalanceMins, true)}`),
+        startX + 2.5,
+        23.8
+      );
+
+      const headers = ['Data', 'Dzien', 'Typ', 'Status', 'Wcz.', 'Wej.', 'Wyj.', 'Ef.Wej.', 'Ef.Wyj.', 'Czas', 'Do odr.', 'Week/Nadg', `Po ${sched.endHour}`, 'Uwagi'];
+      const colW = [22, 11, 16, 34, 10, 13, 13, 14, 14, 15, 15, 18, 14, 68];
+      let y = 27;
+
+      // Table header row: light blue (#BAE6FD), black bold text
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.25);
+      let x = startX;
+      headers.forEach((h, i) => {
+        doc.setFillColor(186, 230, 253);
+        doc.rect(x, y, colW[i], 6, 'F');
+        doc.rect(x, y, colW[i], 6, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1, y + 4);
+        x += colW[i];
+      });
+      y += 6;
+
+      doc.setFont('helvetica', 'normal');
+      rows.forEach((r, idx) => {
+        if (y > 194) {
+          doc.addPage();
+          y = 12;
+        }
+        const m = calcDayMetrics(r);
+        const isHoliday = r.dayType === 'Swieto' || r.dayType === 'Święto';
+        const isWeekend = r.dayType === 'Weekend';
+        const hasMakeUp = m.toMakeUpMins > 0;
+        const hasExtra = m.overtimeOrWeekendMins > 0 || m.after16Mins > 0;
+
+        let baseRgb = idx % 2 === 1 ? [248, 250, 252] : [255, 255, 255];
+        if (isHoliday) baseRgb = [254, 226, 226];
+        else if (isWeekend) baseRgb = [241, 245, 249];
+
+        const vals = [
+          r.dateStr,
+          stripPlDiacritics(r.dayName),
+          stripPlDiacritics(r.dayType),
+          stripPlDiacritics(r.status),
+          stripPlDiacritics(r.earlyStart),
+          r.inTime || '-',
+          r.outTime || '-',
+          m.iStr || '-',
+          m.jStr || '-',
+          minsToHHMM(m.workMins),
+          minsToHHMM(m.toMakeUpMins),
+          minsToHHMM(m.overtimeOrWeekendMins),
+          minsToHHMM(m.after16Mins),
+          stripPlDiacritics(r.notes || '')
+        ];
+        x = startX;
+        doc.setFontSize(7.2);
+        vals.forEach((v, cIdx) => {
+          let cellRgb = baseRgb;
+          if (cIdx === 9 && m.workMins > 0 && !isHoliday && !isWeekend) {
+            cellRgb = [236, 253, 245];
+          } else if (cIdx === 10 && hasMakeUp) {
+            cellRgb = [254, 243, 199];
+          } else if ((cIdx === 11 || cIdx === 12) && hasExtra) {
+            cellRgb = [239, 246, 255];
+          }
+
+          doc.setFillColor(cellRgb[0], cellRgb[1], cellRgb[2]);
+          doc.rect(x, y, colW[cIdx], 5.3, 'F');
+          doc.rect(x, y, colW[cIdx], 5.3, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(String(v || '').slice(0, cIdx === 13 ? 44 : 18), x + 1, y + 3.7);
+          x += colW[cIdx];
+        });
+        y += 5.3;
+      });
+
+      if (y > 192) {
+        doc.addPage();
+        y = 12;
+      }
+      const sumVals = [
+        'SUMA', '', '', '', '', '', '', '', '',
+        minsToHHMM(summary.totalWorkedMins),
+        minsToHHMM(summary.sumColL),
+        minsToHHMM(summary.sumColM),
+        minsToHHMM(summary.sumAfter16Mins),
+        ''
+      ];
+      x = startX;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      sumVals.forEach((v, cIdx) => {
+        if (cIdx === 9) {
+          doc.setFillColor(220, 252, 231);
+        } else if (cIdx === 10 && summary.sumColL > 0) {
+          doc.setFillColor(254, 243, 199);
+        } else if ((cIdx === 11 || cIdx === 12) && (summary.sumColM > 0 || summary.sumAfter16Mins > 0)) {
+          doc.setFillColor(219, 234, 254);
+        } else {
+          doc.setFillColor(219, 234, 254);
+        }
+        doc.rect(x, y, colW[cIdx], 6, 'F');
+        doc.rect(x, y, colW[cIdx], 6, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(v || ''), x + 1, y + 4);
+        x += colW[cIdx];
+      });
+
+      doc.setFont('helvetica', 'normal');
+      const saved = await saveJsPdfDoc(doc, fileName);
+      showToast(saved ? `Zapisano raport PDF: ${fileName}` : 'Anulowano zapis PDF');
+      return true;
+    }
+
+    async function exportMonthReportPdf() {
+      const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
+      const rows = appState.months[mName] || [];
+      const summary = calcMonthSummary(mName);
+      const colLabels = getRoundingColumnLabels();
+      const sched = getWorkScheduleCfg();
+      const safeMonth = stripPlDiacritics(mName);
+      const fileName = appendEmployeeToFileName(`Raport_miesieczny_${safeMonth}_${appState.year}.pdf`);
+
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          const ok = await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName);
+          if (!ok) showToast('Brak biblioteki jsPDF do zapisu PDF');
+        } catch (err) {
+          showToast('Błąd zapisu raportu PDF: ' + (err && err.message ? err.message : err));
+        }
+        return;
+      }
+
+      const daysHtml = rows.map((r) => {
+        const m = calcDayMetrics(r);
+        const bg = r.dayType === 'Święto' ? '#FFF1F2' : (r.dayType === 'Weekend' ? '#F8FAFC' : '#FFFFFF');
+        return `
+          <tr style="background:${bg};">
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;font-weight:bold;">${r.dateStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.dayName}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.dayType}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.status}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:center;">${r.earlyStart}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.inTime || '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.outTime || '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${m.iStr || '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${m.jStr || '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;font-weight:bold;">${minsToHHMM(m.workMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.toMakeUpMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.overtimeOrWeekendMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.after16Mins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.notes || ''}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const host = document.createElement('div');
+      host.style.position = 'fixed';
+      host.style.left = '0';
+      host.style.top = '0';
+      host.style.width = '1120px';
+      host.style.background = '#FFFFFF';
+      host.style.zIndex = '-1';
+      host.style.opacity = '1';
+      host.style.pointerEvents = 'none';
+
+      const wrapper = document.createElement('div');
+      wrapper.style.padding = '14px';
+      wrapper.style.width = '1090px';
+      wrapper.style.background = '#FFFFFF';
+      wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
+      wrapper.style.color = '#111827';
+      wrapper.innerHTML = `
+        <h2 style="font-size:15px;margin:0 0 4px 0;color:#0B57D0;">RAPORT MIESIĘCZNY – ${mName.toUpperCase()} ${appState.year}</h2>
+        <p style="font-size:11px;margin:0 0 10px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()} • Praca: <strong>${minsToHHMM(summary.totalWorkedMins)}</strong> / ${minsToHHMM(summary.nominalMins)} • Do odrob.: <strong>${minsToHHMM(summary.monthToMakeUpMins)}</strong> • Bilans: <strong>${minsToHHMM(summary.monthBalanceMins, true)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
+        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+          <thead>
+            <tr style="background:#EDF2FA;color:#041E49;">
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Data</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Dzień</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Typ</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Status</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:center;">Wcześn.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Wej.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Wyj.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">${colLabels.inLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">${colLabels.outLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Czas pracy</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Do odr.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Week./Nadg.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Po ${sched.endStr}</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Uwagi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${daysHtml}
+            <tr style="background:#EDF2FA;font-weight:bold;">
+              <td style="border:1px solid #cbd5e1;padding:5px;">SUMA</td>
+              <td colspan="8" style="border:1px solid #cbd5e1;padding:5px;">SUMA MIESIĄCA</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.totalWorkedMins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumColL)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumColM)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;"></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      host.appendChild(wrapper);
+      document.body.appendChild(host);
+
+      try {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (typeof html2pdf === 'function') {
+          const saved = await saveHtml2PdfOrBlob(html2pdf().set({
+            margin: 8,
+            filename: fileName,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#FFFFFF',
+              scrollX: 0,
+              scrollY: 0,
+              windowWidth: 1120
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+          }).from(wrapper), fileName);
+          showToast(saved ? `Zapisano raport PDF: ${fileName}` : 'Anulowano zapis PDF');
+        } else if (await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
+          showToast(`Zapisano raport PDF: ${fileName}`);
+        }
+      } catch (err) {
+        if (await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
+          showToast(`Zapisano raport PDF: ${fileName}`);
+        } else {
+          showToast('Błąd podczas generowania raportu PDF');
+        }
+      } finally {
+        if (host.parentNode) host.parentNode.removeChild(host);
+      }
+    }
+
+    async function exportAnnualReportExcel() {
+      const data = collectAnnualStatsData();
+      const t = data.totals;
+      const sched = getWorkScheduleCfg();
+      const wb = XLSX.utils.book_new();
+
+      const monthsAoa = [
+        [`RAPORT CAŁOROCZNY – ZESTAWIENIE MIESIĘCZNE (${appState.year})`],
+        [`Plik źródłowy: ${appState.fileName} • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}`],
+        [],
+        [
+          'Miesiąc', 'Dni rob.', 'Nominał [hh:mm]', 'Praca rob. [hh:mm]', 'Weekendy [hh:mm]',
+          'Łącznie [hh:mm]', 'Do odrob. [hh:mm]', 'Bilans [hh:mm]',
+          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Bezpł.', 'L4', `Po ${sched.endStr} [hh:mm]`
+        ]
+      ];
+
+      data.perMonth.forEach(({ mName, s }) => {
+        monthsAoa.push([
+          mName,
+          s.workDaysCount,
+          minsToHHMM(s.nominalMins),
+          minsToHHMM(s.workedWorkdaysMins),
+          minsToHHMM(s.workedWeekendMins),
+          minsToHHMM(s.totalWorkedMins),
+          minsToHHMM(s.monthToMakeUpMins),
+          minsToHHMM(s.monthBalanceMins, true),
+          s.vacRegular,
+          s.vacOnDemand,
+          s.childCare,
+          s.forceMajeure,
+          s.unpaidLeave,
+          s.sickLeaveL4,
+          minsToHHMM(s.sumAfter16Mins)
+        ]);
+      });
+
+      monthsAoa.push([
+        `RAZEM ROK ${appState.year}`,
+        t.totWorkDays,
+        minsToHHMM(t.totNominal),
+        minsToHHMM(t.totWorkRob),
+        minsToHHMM(t.totWeekend),
+        minsToHHMM(t.totWorked),
+        minsToHHMM(t.totMakeUp),
+        minsToHHMM(t.totBalance, true),
+        t.totVacReg,
+        t.totVacDemand,
+        t.totCare,
+        t.totForce,
+        t.totUnpaid,
+        t.totL4,
+        minsToHHMM(t.totAfter16)
+      ]);
+
+      const wsMonths = XLSX.utils.aoa_to_sheet(monthsAoa);
+      applyStyledTableSheet(
+        wsMonths,
+        [
+          { wch: 16 }, { wch: 10 }, { wch: 16 }, { wch: 17 }, { wch: 17 },
+          { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 10 },
+          { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 8 }, { wch: 17 }
+        ],
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        true
+      );
+      XLSX.utils.book_append_sheet(wb, wsMonths, `Zestawienie_${appState.year}`);
+
+      const leaveAoa = [
+        [`BILANS URLOPÓW I NIEOBECNOŚCI – ROK ${appState.year}`],
+        [],
+        ['Rodzaj nieobecności', 'Pula', 'Wykorz.', 'Pozostało', 'Uwagi'],
+        ...data.leaveRows
+      ];
+      const wsLeave = XLSX.utils.aoa_to_sheet(leaveAoa);
+      applyStyledTableSheet(
+        wsLeave,
+        [{ wch: 44 }, { wch: 10 }, { wch: 11 }, { wch: 12 }, { wch: 48 }],
+        [1, 2, 3],
+        true
+      );
+      XLSX.utils.book_append_sheet(wb, wsLeave, 'Bilans_urlopow');
+
+      const fileName = appendEmployeeToFileName(`Raport_caloroczny_${appState.year}.xlsx`);
+      await saveXlsxWorkbookFile(wb, fileName);
+      showToast(`Zapisano raport roczny Excel: ${fileName}`);
+    }
+
+    async function buildAnnualReportJsPdf(data, fileName) {
+      const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+      if (!JsPdfCtor) return false;
+      const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const t = data.totals;
+      const startX = 10;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.rect(startX, 8, 277, 11.5, 'F');
+      doc.rect(startX, 8, 277, 11.5, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(stripPlDiacritics(`RAPORT CALOROCZNY - ROK ${appState.year}`), startX + 2.5, 15);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(startX, 20, 277, 6, 'F');
+      doc.rect(startX, 20, 277, 6, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(
+        stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Nominal: ${minsToHHMM(t.totNominal)} | Praca: ${minsToHHMM(t.totWorked)} | Do odrob.: ${minsToHHMM(t.totMakeUp)} | Bilans: ${minsToHHMM(t.totBalance, true)}`),
+        startX + 2.5,
+        24
+      );
+
+      const headers = ['Miesiac', 'Dni', 'Nominal', 'Praca rob.', 'Weekendy', 'Lacznie', 'Do odr.', 'Bilans', 'Wyp.', 'Zad.', 'Opieka', 'Sila', 'Bezpl.', 'L4'];
+      const colW = [27, 11, 21, 23, 21, 22, 21, 22, 13, 12, 15, 12, 14, 10];
+      let y = 27.5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.6);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.25);
+      let x = startX;
+      headers.forEach((h, i) => {
+        doc.setFillColor(186, 230, 253);
+        doc.rect(x, y, colW[i], 6.5, 'F');
+        doc.rect(x, y, colW[i], 6.5, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1.2, y + 4.3);
+        x += colW[i];
+      });
+      y += 6.5;
+
+      doc.setFont('helvetica', 'normal');
+      data.perMonth.forEach(({ mName, s }, idx) => {
+        const vals = [
+          stripPlDiacritics(mName), String(s.workDaysCount), minsToHHMM(s.nominalMins),
+          minsToHHMM(s.workedWorkdaysMins), minsToHHMM(s.workedWeekendMins), minsToHHMM(s.totalWorkedMins),
+          minsToHHMM(s.monthToMakeUpMins), minsToHHMM(s.monthBalanceMins, true),
+          String(s.vacRegular), String(s.vacOnDemand), String(s.childCare),
+          String(s.forceMajeure), String(s.unpaidLeave), String(s.sickLeaveL4)
+        ];
+        const zebra = idx % 2 === 1;
+        x = startX;
+        doc.setFontSize(7.5);
+        vals.forEach((v, cIdx) => {
+          let fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
+          if (cIdx === 5) {
+            fillRgb = [236, 253, 245];
+          } else if (cIdx === 6 && s.monthToMakeUpMins > 0) {
+            fillRgb = [254, 243, 199];
+          } else if (cIdx === 7) {
+            if (s.monthBalanceMins > 0) {
+              fillRgb = [220, 252, 231];
+            } else if (s.monthBalanceMins < 0) {
+              fillRgb = [254, 226, 226];
+            }
+          }
+          doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(x, y, colW[cIdx], 6, 'F');
+          doc.rect(x, y, colW[cIdx], 6, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(String(v || ''), x + 1.2, y + 4.1);
+          x += colW[cIdx];
+        });
+        y += 6;
+      });
+
+      const totVals = [
+        `RAZEM ${appState.year}`, String(t.totWorkDays), minsToHHMM(t.totNominal),
+        minsToHHMM(t.totWorkRob), minsToHHMM(t.totWeekend), minsToHHMM(t.totWorked),
+        minsToHHMM(t.totMakeUp), minsToHHMM(t.totBalance, true),
+        String(t.totVacReg), String(t.totVacDemand), String(t.totCare),
+        String(t.totForce), String(t.totUnpaid), String(t.totL4)
+      ];
+      x = startX;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.7);
+      totVals.forEach((v, cIdx) => {
+        if (cIdx === 5) {
+          doc.setFillColor(220, 252, 231);
+        } else if (cIdx === 7) {
+          doc.setFillColor(t.totBalance >= 0 ? 220 : 254, t.totBalance >= 0 ? 252 : 226, t.totBalance >= 0 ? 231 : 226);
+        } else {
+          doc.setFillColor(219, 234, 254);
+        }
+        doc.rect(x, y, colW[cIdx], 6.5, 'F');
+        doc.rect(x, y, colW[cIdx], 6.5, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(v || ''), x + 1.2, y + 4.3);
+        x += colW[cIdx];
+      });
+      y += 10.5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setFillColor(186, 230, 253);
+      doc.rect(startX, y - 4, 277, 6.5, 'F');
+      doc.rect(startX, y - 4, 277, 6.5, 'S');
+      doc.setTextColor(0, 0, 0);
+      doc.text(stripPlDiacritics(`BILANS URLOPOW I NIEOBECNOSCI - ROK ${appState.year}`), startX + 2, y + 0.3);
+      y += 2.5;
+
+      const lHeaders = ['Rodzaj nieobecnosci', 'Pula', 'Wykorz.', 'Pozostalo', 'Uwagi'];
+      const lWidths = [90, 17, 19, 21, 130];
+      x = startX;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      lHeaders.forEach((h, i) => {
+        doc.setFillColor(219, 234, 254);
+        doc.rect(x, y, lWidths[i], 6, 'F');
+        doc.rect(x, y, lWidths[i], 6, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1.5, y + 4);
+        x += lWidths[i];
+      });
+      y += 6;
+
+      doc.setFont('helvetica', 'normal');
+      data.leaveRows.forEach((lr, lIdx) => {
+        if (y > 194) { doc.addPage(); y = 12; }
+        const zebra = lIdx % 2 === 1;
+        x = startX;
+        doc.setFontSize(7.6);
+        lr.forEach((cell, cIdx) => {
+          let fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
+          if (cIdx === 2) {
+            fillRgb = [239, 246, 255];
+          } else if (cIdx === 3) {
+            fillRgb = [236, 253, 245];
+          }
+          doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(x, y, lWidths[cIdx], 5.8, 'F');
+          doc.rect(x, y, lWidths[cIdx], 5.8, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(stripPlDiacritics(String(cell || '')), x + 1.5, y + 4);
+          x += lWidths[cIdx];
+        });
+        y += 5.8;
+      });
+
+      doc.setFont('helvetica', 'normal');
+      const saved = await saveJsPdfDoc(doc, fileName);
+      showToast(saved ? `Zapisano raport roczny PDF: ${fileName}` : 'Anulowano zapis PDF');
+      return true;
+    }
+
+    async function exportAnnualReportPdf() {
+      const data = collectAnnualStatsData();
+      const t = data.totals;
+      const fileName = appendEmployeeToFileName(`Raport_caloroczny_${appState.year}.pdf`);
+
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          const ok = await buildAnnualReportJsPdf(data, fileName);
+          if (!ok) showToast('Brak biblioteki jsPDF do zapisu PDF');
+        } catch (err) {
+          showToast('Błąd zapisu raportu rocznego PDF: ' + (err && err.message ? err.message : err));
+        }
+        return;
+      }
+
+      const monthsHtml = data.perMonth.map(({ mName, s }) => `
+        <tr>
+          <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${mName}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.workDaysCount}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.nominalMins)}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.workedWorkdaysMins)}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.workedWeekendMins)}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${minsToHHMM(s.totalWorkedMins)}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.monthToMakeUpMins)}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${minsToHHMM(s.monthBalanceMins, true)}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.vacRegular}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.vacOnDemand}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.childCare}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.forceMajeure}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.unpaidLeave}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.sickLeaveL4}</td>
+        </tr>
+      `).join('');
+
+      const leaveHtml = data.leaveRows.map((lr) => `
+        <tr>
+          <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${lr[0]}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${lr[1]}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${lr[2]}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${lr[3]}</td>
+          <td style="border:1px solid #cbd5e1;padding:5px;">${lr[4]}</td>
+        </tr>
+      `).join('');
+
+      const host = document.createElement('div');
+      host.style.position = 'fixed';
+      host.style.left = '0';
+      host.style.top = '0';
+      host.style.width = '1120px';
+      host.style.background = '#FFFFFF';
+      host.style.zIndex = '-1';
+      host.style.opacity = '1';
+      host.style.pointerEvents = 'none';
+
+      const wrapper = document.createElement('div');
+      wrapper.style.padding = '16px';
+      wrapper.style.width = '1090px';
+      wrapper.style.background = '#FFFFFF';
+      wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
+      wrapper.style.color = '#111827';
+      wrapper.innerHTML = `
+        <h2 style="font-size:16px;margin:0 0 4px 0;color:#0B57D0;">RAPORT CAŁOROCZNY – ROK ${appState.year}</h2>
+        <p style="font-size:11px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}${getRoundingShortSummary()} • Nominał roczny: <strong>${minsToHHMM(t.totNominal)}</strong> • Łącznie praca: <strong>${minsToHHMM(t.totWorked)}</strong> • Do odrob.: <strong>${minsToHHMM(t.totMakeUp)}</strong> • Bilans: <strong>${minsToHHMM(t.totBalance, true)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
+        <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Zestawienie miesięczne</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;margin-bottom:14px;">
+          <thead>
+            <tr style="background:#EDF2FA;color:#041E49;">
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Miesiąc</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Dni rob.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Nominał</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Praca rob.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Weekendy</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Łącznie</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Do odrob.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Bilans</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Urlop wyp.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Na żąd.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Opieka</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Siła wyż.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Bezpł.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">L4</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${monthsHtml}
+            <tr style="background:#EDF2FA;font-weight:bold;">
+              <td style="border:1px solid #cbd5e1;padding:5px;">RAZEM ROK ${appState.year}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totWorkDays}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totNominal)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totWorkRob)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totWeekend)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totWorked)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totMakeUp)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totBalance, true)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totVacReg}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totVacDemand}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totCare}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totForce}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totUnpaid}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totL4}</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Bilans urlopów i nieobecności</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+          <thead>
+            <tr style="background:#EDF2FA;color:#041E49;">
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Rodzaj nieobecności</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Pula</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Wykorz.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Pozostało</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Uwagi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${leaveHtml}
+          </tbody>
+        </table>
+      `;
+
+      host.appendChild(wrapper);
+      document.body.appendChild(host);
+
+      try {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (typeof html2pdf === 'function') {
+          const saved = await saveHtml2PdfOrBlob(html2pdf().set({
+            margin: 8,
+            filename: fileName,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#FFFFFF',
+              scrollX: 0,
+              scrollY: 0,
+              windowWidth: 1120
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+          }).from(wrapper), fileName);
+          showToast(saved ? `Zapisano raport roczny PDF: ${fileName}` : 'Anulowano zapis PDF');
+        } else if (await buildAnnualReportJsPdf(data, fileName)) {
+          showToast(`Zapisano raport roczny PDF: ${fileName}`);
+        }
+      } catch (err) {
+        if (await buildAnnualReportJsPdf(data, fileName)) {
+          showToast(`Zapisano raport roczny PDF: ${fileName}`);
+        } else {
+          showToast('Błąd podczas generowania raportu rocznego PDF');
+        }
+      } finally {
+        if (host.parentNode) host.parentNode.removeChild(host);
+      }
+    }
+
+    // --- NAVIGATION & HELPERS ---
+    function jumpToToday() {
+      const now = new Date();
+      const targetMonth = MONTHS_PL[now.getMonth()];
+      const todayStr = now.toISOString().slice(0, 10);
+      appState.activeTab = targetMonth;
+      appState.subView = 'cards';
+      renderAll();
+      setTimeout(() => {
+        const el = document.getElementById(`day-card-${todayStr}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    }
+
+    function createNewYearTemplate(event) {
+      const y = parseInt(document.getElementById('newTemplateYearInput').value, 10) || new Date().getFullYear();
+      const confirmed = window.confirm(
+        `Czy na pewno chcesz utworzyć nowy arkusz dla roku ${y}?\n\nSpowoduje to wyczyszczenie aktualnie wczytanych danych w aplikacji i utworzenie nowego szablonu (jeśli dotknąłeś przycisk przez przypadek, kliknij Anuluj).`
+      );
+      if (!confirmed) {
+        if (event && typeof event.stopImmediatePropagation === 'function') {
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
+      appState.year = y;
+      appState.fileName = `EwidencjaCzasuPracy_${y}.xlsx`;
+      appState.months = buildEmptyYearData(y);
+      appState.dirty = false;
+      activeFileHandle = null;
+      originalWorkbook = createWorkbookFromScratch(y);
+      saveStateToLocalStorage();
+      renderAll();
+      showToast(`Utworzono czysty szablon na rok ${y}`);
+    }
+
+    function toggleAutoSave(checked) {
+      appState.autoSave = checked;
+      saveStateToLocalStorage();
+      showToast(checked ? 'Auto-nadpisywanie włączone' : 'Auto-nadpisywanie wyłączone');
+    }
+
+    async function exitApplication() {
+      toggleMoreModal(false);
+      if (appState.dirty) {
+        saveStateToLocalStorage();
+        if (appState.autoSave && (activeFileHandle || activeNativeUri)) {
+          try {
+            await overwriteOrSaveExcel(true);
+          } catch (e) {}
+        }
+      }
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          const closed = await window.AndroidFileHelper.exitApp();
+          if (closed) return;
+        } catch (e) {}
+      }
+      try { window.close(); } catch (e) {}
+      try { window.open('', '_self').close(); } catch (e) {}
+      setTimeout(() => {
+        document.body.innerHTML = `
+          <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:sans-serif;background:#F6F8FC;color:#1F1F1F;">
+            <div style="width:52px;height:52px;border-radius:16px;background:#0B57D0;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;margin-bottom:14px;">ECP</div>
+            <h2 style="margin:0 0 8px 0;font-size:18px;font-weight:700;">Aplikacja została zamknięta</h2>
+            <p style="margin:0 0 18px 0;font-size:13px;color:#444746;max-width:340px;">Dane zostały zapisane. Jeśli karta lub okno PWA nie zamknęło się automatycznie, możesz zamknąć je w przeglądarce lub menedżerze zadań.</p>
+            <button onclick="window.location.reload()" style="padding:10px 18px;border-radius:12px;border:none;background:#0B57D0;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Uruchom ponownie</button>
+          </div>
+        `;
+      }, 120);
+    }
+
+    // --- EMPLOYEE NAME HELPERS FOR FILENAMES & REPORTS ---
+    function getEmployeeName() {
+      return String((appState && appState.employeeName) || '').trim();
+    }
+
+    function getEmployeeFileSuffix() {
+      const emp = getEmployeeName();
+      if (!emp) return '';
+      const clean = stripPlDiacritics(emp)
+        .replace(/[^A-Za-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return clean ? `_${clean}` : '';
+    }
+
+    function appendEmployeeToFileName(baseFileName) {
+      const suffix = getEmployeeFileSuffix();
+      if (!suffix) return baseFileName;
+      const dotIdx = baseFileName.lastIndexOf('.');
+      if (dotIdx === -1) return `${baseFileName}${suffix}`;
+      const stem = baseFileName.slice(0, dotIdx);
+      const ext = baseFileName.slice(dotIdx);
+      if (stem.endsWith(suffix)) return baseFileName;
+      return `${stem}${suffix}${ext}`;
+    }
+
+    function getEmployeeReportLabel() {
+      const emp = getEmployeeName();
+      return emp ? `Pracownik: ${emp}` : '';
+    }
+
+    function updateEmployeeName(val) {
+      appState.employeeName = String(val || '');
+      saveStateToLocalStorage();
+    }
+
+    function toggleMoreModal(show) {
+      document.getElementById('moreModal').classList.toggle('hidden', !show);
+      if (show) {
+        const empInput = document.getElementById('employeeNameInput');
+        if (empInput) empInput.value = getEmployeeName();
+        syncWorkScheduleControlsUI();
+        const quotaSel = document.getElementById('vacationQuotaSelect');
+        if (quotaSel) quotaSel.value = String(getVacationQuota());
+        syncRoundingControlsUI();
+        document.getElementById('autoSaveToggle').checked = appState.autoSave;
+        document.getElementById('newTemplateYearInput').value = appState.year;
+      }
+    }
+
+    function openHelpModal() {
+      document.getElementById('helpModal').classList.remove('hidden');
+    }
+
+    function closeHelpModal() {
+      document.getElementById('helpModal').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // --- LIGHT / DARK THEME TOGGLE ---
+    function getSavedTheme() {
+      try {
+        const t = localStorage.getItem('ecp_theme_mode');
+        if (t === 'dark' || t === 'light') return t;
+      } catch (e) {}
+      return 'light';
+    }
+
+    function applyThemeMode(mode) {
+      const isDark = mode === 'dark';
+      document.documentElement.classList.toggle('dark-mode', isDark);
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) {
+        btn.textContent = isDark ? '☀️' : '🌙';
+        btn.title = isDark ? 'Przełącz na motyw jasny' : 'Przełącz na motyw ciemny';
+        btn.setAttribute('aria-label', btn.title);
+      }
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', isDark ? '#0F172A' : '#0B57D0');
+      }
+    }
+
+    function toggleThemeMode() {
+      const next = document.documentElement.classList.contains('dark-mode') ? 'light' : 'dark';
+      try {
+        localStorage.setItem('ecp_theme_mode', next);
+      } catch (e) {}
+      applyThemeMode(next);
+      showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
+    }
+
+    // --- APP UPDATE CHECKER (GITHUB PAGES) ---
+    const APP_VERSION = '1.4.11';
+    const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
+
+    function parseVersionParts(verStr) {
+      if (!verStr) return [];
+      return String(verStr).trim().replace(/^v/i, '').split('.').map((p) => {
+        const n = parseInt(p, 10);
+        return isNaN(n) ? 0 : n;
+      });
+    }
+
+    function compareVersions(verA, verB) {
+      const a = parseVersionParts(verA);
+      const b = parseVersionParts(verB);
+      const len = Math.max(a.length, b.length);
+      for (let i = 0; i < len; i++) {
+        const av = a[i] || 0;
+        const bv = b[i] || 0;
+        if (av > bv) return 1;
+        if (av < bv) return -1;
+      }
+      return 0;
+    }
+
+    function extractVersionFromHtml(htmlText) {
+      if (!htmlText) return null;
+      const metaMatch = htmlText.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);
+      if (metaMatch && metaMatch[1]) return metaMatch[1].trim();
+      const constMatch = htmlText.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/i);
+      if (constMatch && constMatch[1]) return constMatch[1].trim();
+      return null;
+    }
+
+    async function checkForUpdates(manual = false) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        if (manual) showToast('Tryb offline APK — wersja lokalna v' + APP_VERSION);
+        return;
+      }
+      if (!navigator.onLine) {
+        if (manual) showToast('Brak połączenia z internetem (tryb offline)');
+        return;
+      }
+      if (manual) showToast('Sprawdzanie aktualizacji...');
+      let swWaitingOrNew = false;
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update();
+            if (reg.waiting || reg.installing) {
+              swWaitingOrNew = true;
+            }
+          }
+        }
+
+        const baseUrl = REMOTE_APP_URL.split('?')[0];
+        const cacheBuster = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const res = await fetch(`${baseUrl}?vcheck=${cacheBuster}`, {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+          }
+        });
+
+        if (!res.ok) {
+          if (manual) showToast('Nie udało się połączyć z serwerem aktualizacji');
+          return;
+        }
+
+        const remoteHtml = await res.text();
+        const remoteVer = extractVersionFromHtml(remoteHtml);
+        const banner = document.getElementById('updateAvailableBanner');
+
+        if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
+          document.getElementById('remoteVersionLabel').textContent = `v${remoteVer}`;
+          banner.classList.remove('hidden');
+          if (manual) {
+            toggleMoreModal(false);
+            showToast(`Dostępna nowa wersja: v${remoteVer}!`);
+          }
+        } else if (swWaitingOrNew) {
+          document.getElementById('remoteVersionLabel').textContent = 'nowa';
+          banner.classList.remove('hidden');
+          if (manual) {
+            toggleMoreModal(false);
+            showToast('Dostępna nowa wersja w pamięci podręcznej — kliknij Aktualizuj teraz');
+          }
+        } else {
+          banner.classList.add('hidden');
+          if (manual) {
+            showToast(`Masz aktualną wersję (v${APP_VERSION})`);
+          }
+        }
+      } catch (err) {
+        if (manual) showToast('Brak połączenia z internetem lub błąd sieci');
+      }
+    }
+
+    async function applyAppUpdate() {
+      showToast('Pobieranie nowej wersji...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+            await reg.update();
+          }
+        }
+      } catch (e) {}
+      const baseUrl = REMOTE_APP_URL.split('?')[0];
+      window.location.replace(`${baseUrl}?reload=${Date.now()}`);
+    }
+
+    // --- INIT & EVENT DELEGATION ---
+    document.getElementById('tabsContainer').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tab]');
+      if (btn) {
+        switchTab(btn.dataset.tab);
+      }
+    });
+
+    applyThemeMode(getSavedTheme());
+
+    (async function initApp() {
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      const restored = loadStateFromLocalStorage();
+      if (!restored) {
+        appState.months = buildEmptyYearData(appState.year);
+      } else if (appState.months && appState.months['Grudzień']) {
+        const dec24 = appState.months['Grudzień'].find((r) => r.dateStr && r.dateStr.endsWith('-12-24'));
+        if (dec24 && dec24.dayType === 'Roboczy' && dec24.status === 'Praca' && !dec24.inTime && !dec24.outTime) {
+          dec24.dayType = 'Święto';
+          dec24.status = 'Święto / Wolne';
+          if (!dec24.notes) dec24.notes = 'Wigilia Bożego Narodzenia';
+        }
+      }
+
+      const savedHandle = await loadFileHandleFromIDB();
+      if (savedHandle) {
+        activeFileHandle = savedHandle;
+        if (savedHandle.nativeUri && window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+          setConnectedBannerState(savedHandle.name || appState.fileName);
+        } else {
+          const autoConnected = await tryAutoConnectSavedHandle(savedHandle, false);
+          if (!autoConnected) {
+            setPendingReconnectBannerState(savedHandle.name || appState.fileName);
+          }
+        }
+      }
+
+      renderAll();
+      setTimeout(() => checkForUpdates(false), 1500);
+    })();
+  </script>
+</body>
+</html>
