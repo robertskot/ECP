@@ -1,0 +1,76 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod aplikacji
+        uses: actions/checkout@v5
+
+      - name: Przygotuj Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Przygotuj Java JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Pobierz biblioteki offline (Tailwind, XLSX, html2pdf)
+        run: |
+          mkdir -p vendor
+          curl -fsSL "https://cdn.tailwindcss.com" -o vendor/tailwindcss.js
+          curl -fsSL "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" -o vendor/xlsx.bundle.js
+          curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" -o vendor/html2pdf.bundle.min.js
+          test -s vendor/tailwindcss.js
+          test -s vendor/xlsx.bundle.js
+          test -s vendor/html2pdf.bundle.min.js
+
+      - name: Instaluj zaleznosci
+        run: npm install
+
+      - name: Przygotuj pliki aplikacji (100% offline bundle)
+        run: npm run build
+
+      - name: Dodaj platforme Android (jesli nie istnieje)
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Zainstaluj natywny plugin SAF (nadpisywanie plikow bez uprawnien)
+        run: |
+          PKG_DIR="android/app/src/main/java/pl/robertskot/ewidencjaczasupracy"
+          mkdir -p "$PKG_DIR"
+          cp -f android-native/NativeFileSAFPlugin.java "$PKG_DIR/NativeFileSAFPlugin.java"
+          cp -f android-native/MainActivity.java "$PKG_DIR/MainActivity.java"
+
+      - name: Synchronizuj Capacitor
+        run: npx cap sync android
+
+      - name: Buduj APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Udostepnij gotowy APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ewidencja-Czasu-Pracy-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+          
