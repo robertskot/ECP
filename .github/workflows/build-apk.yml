@@ -34,9 +34,11 @@ jobs:
           curl -fsSL "https://cdn.tailwindcss.com" -o vendor/tailwindcss.js
           curl -fsSL "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" -o vendor/xlsx.bundle.js
           curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" -o vendor/html2pdf.bundle.min.js
+          curl -fsSL "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" -o vendor/jspdf.umd.min.js
           test -s vendor/tailwindcss.js
           test -s vendor/xlsx.bundle.js
           test -s vendor/html2pdf.bundle.min.js
+          test -s vendor/jspdf.umd.min.js
 
       - name: Instaluj zaleznosci
         run: npm install
@@ -73,4 +75,3 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-          
