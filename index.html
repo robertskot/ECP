@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.11" />
+  <meta name="app-version" content="1.4.12" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -151,6 +151,12 @@
       background-color: #1E3A5F !important;
       border-color: #2B4C7E !important;
       color: #DBEAFE !important;
+    }
+    html.dark-mode .subtab-btn {
+      color: #F8FAFC !important;
+    }
+    html.dark-mode .subtab-inactive {
+      color: #E2E8F0 !important;
     }
     html.dark-mode .bg-\[\#D3E3FD\],
     html.dark-mode #yearBadge,
@@ -394,11 +400,11 @@
     <section id="monthView" class="space-y-3">
       <!-- Sub-navigation pills -->
       <div id="subTabsBar" class="bg-white p-1 rounded-2xl border border-[#DCE3F0] grid grid-cols-3 gap-1 shadow-2xs">
-        <button data-subview="cards" onclick="switchSubView('cards')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-active">
-          📱 Dni (Karty)
-        </button>
         <button data-subview="summary" onclick="switchSubView('summary')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-inactive">
           📊 Podsum. i Wykaz
+        </button>
+        <button data-subview="cards" onclick="switchSubView('cards')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-active">
+          📱 Dni (Karty)
         </button>
         <button data-subview="table" onclick="switchSubView('table')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-inactive">
           📋 Tabela
@@ -695,7 +701,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.11</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.12</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -4203,7 +4209,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.11';
+    const APP_VERSION = '1.4.12';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
