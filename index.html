@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.17" />
+  <meta name="app-version" content="1.4.18" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -37,12 +37,13 @@
     .sheet-tab-active {
       background-color: #0B57D0;
       color: #FFFFFF;
-      font-weight: 600;
+      font-weight: 700;
       box-shadow: 0 2px 6px rgba(11, 87, 208, 0.25);
     }
     .sheet-tab-inactive {
       background-color: #FFFFFF;
       color: #444746;
+      font-weight: 700;
       border: 1px solid #DCE3F0;
     }
     .subtab-active {
@@ -701,7 +702,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.17</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.18</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -1341,7 +1342,7 @@
       container.innerHTML = allTabs.map((tab) => {
         const isActive = appState.activeTab === tab;
         const label = tab === 'Podsumowanie Roczne' ? '📊 Podsumowanie Roczne' : tab;
-        return `<button type="button" data-tab="${tab}" class="px-3.5 py-2 rounded-full text-xs shrink-0 transition ${isActive ? 'sheet-tab-active' : 'sheet-tab-inactive'}">${label}</button>`;
+        return `<button type="button" data-tab="${tab}" class="px-5 py-3 rounded-full text-2xl font-bold shrink-0 transition ${isActive ? 'sheet-tab-active' : 'sheet-tab-inactive'}">${label}</button>`;
       }).join('');
     }
 
@@ -4209,7 +4210,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.17';
+    const APP_VERSION = '1.4.18';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
