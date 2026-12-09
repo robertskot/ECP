@@ -64,31 +64,7 @@ jobs:
 
       - name: Podmien ikony startowe Android (mipmap) na ECP
         run: |
-          python3 - << 'PYEOF'
-import os, shutil
-from PIL import Image
-
-anydpi_dir = "android/app/src/main/res/mipmap-anydpi-v26"
-if os.path.isdir(anydpi_dir):
-    shutil.rmtree(anydpi_dir, ignore_errors=True)
-
-src = "icon-512.png" if os.path.exists("icon-512.png") else ("icon-192.png" if os.path.exists("icon-192.png") else None)
-if src:
-    im = Image.open(src).convert("RGBA")
-    sizes = {
-        "mipmap-mdpi": 48,
-        "mipmap-hdpi": 72,
-        "mipmap-xhdpi": 96,
-        "mipmap-xxhdpi": 144,
-        "mipmap-xxxhdpi": 192,
-    }
-    for folder, px in sizes.items():
-        out_dir = os.path.join("android/app/src/main/res", folder)
-        os.makedirs(out_dir, exist_ok=True)
-        resized = im.resize((px, px), Image.Resampling.LANCZOS)
-        for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png"):
-            resized.save(os.path.join(out_dir, fname), format="PNG")
-PYEOF
+          python3 -c 'import os, shutil; from PIL import Image; anydpi = "android/app/src/main/res/mipmap-anydpi-v26"; shutil.rmtree(anydpi, ignore_errors=True) if os.path.isdir(anydpi) else None; src = "icon-512.png" if os.path.exists("icon-512.png") else ("icon-192.png" if os.path.exists("icon-192.png") else None); im = Image.open(src).convert("RGBA") if src else None; sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}; [([im.resize((px, px), Image.Resampling.LANCZOS).save(os.path.join("android/app/src/main/res", folder, fname), format="PNG") for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png")] for folder, px in sizes.items() if os.makedirs(os.path.join("android/app/src/main/res", folder), exist_ok=True) or True) if im else None'
 
       - name: Buduj APK
         run: |
