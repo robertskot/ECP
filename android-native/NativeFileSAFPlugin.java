@@ -313,16 +313,36 @@ public class NativeFileSAFPlugin extends Plugin {
                 call.resolve();
                 return;
             }
-            android.content.SharedPreferences prefs = ctx.getSharedPreferences(EcpTodayWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("ecp_today_widget_prefs", Context.MODE_PRIVATE);
             android.content.SharedPreferences.Editor ed = prefs.edit();
-            if (call.hasKey("date")) ed.putString(EcpTodayWidgetProvider.KEY_DATE, call.getString("date", ""));
-            if (call.hasKey("dayMeta")) ed.putString(EcpTodayWidgetProvider.KEY_DAY_META, call.getString("dayMeta", ""));
-            if (call.hasKey("status")) ed.putString(EcpTodayWidgetProvider.KEY_STATUS, call.getString("status", ""));
-            if (call.hasKey("times")) ed.putString(EcpTodayWidgetProvider.KEY_TIMES, call.getString("times", ""));
-            if (call.hasKey("workTime")) ed.putString(EcpTodayWidgetProvider.KEY_WORK_TIME, call.getString("workTime", "00:00"));
-            if (call.hasKey("extra")) ed.putString(EcpTodayWidgetProvider.KEY_EXTRA, call.getString("extra", ""));
+
+            String vDate = call.getString("date");
+            if (vDate != null) ed.putString("today_date", vDate);
+
+            String vDayMeta = call.getString("dayMeta");
+            if (vDayMeta != null) ed.putString("today_day_meta", vDayMeta);
+
+            String vStatus = call.getString("status");
+            if (vStatus != null) ed.putString("today_status", vStatus);
+
+            String vTimes = call.getString("times");
+            if (vTimes != null) ed.putString("today_times", vTimes);
+
+            String vWorkTime = call.getString("workTime");
+            if (vWorkTime != null) ed.putString("today_work_time", vWorkTime);
+
+            String vExtra = call.getString("extra");
+            if (vExtra != null) ed.putString("today_extra", vExtra);
+
             ed.apply();
-            EcpTodayWidgetProvider.refreshAllWidgets(ctx);
+
+            try {
+                Class<?> providerCls = Class.forName("pl.robertskot.ewidencjaczasupracy.EcpTodayWidgetProvider");
+                java.lang.reflect.Method refreshMethod = providerCls.getMethod("refreshAllWidgets", Context.class);
+                refreshMethod.invoke(null, ctx);
+            } catch (Exception ignored) {
+            }
+
             call.resolve();
         } catch (Exception e) {
             call.reject("Widget update error: " + e.getMessage());
