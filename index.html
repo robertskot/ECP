@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.25" />
+  <meta name="app-version" content="1.4.27" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -704,7 +704,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.25</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.27</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -725,12 +725,13 @@
   <!-- HELP & PWA MODAL -->
   <div id="helpModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" onclick="if(event.target===this)closeHelpModal()">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto">
-      <h3 class="text-base font-bold text-[#041E49]">EWIDENCJA CZASU PRACY — Instrukcja</h3>
-      <div class="text-xs text-[#444746] space-y-2 leading-relaxed">
-        <p><strong>1. Instalacja jako aplikacja w Chrome:</strong> Otwórz stronę w Chrome na Androidzie → dotknij ikony <strong>⋮</strong> w prawym górnym rogu → wybierz <strong>„Zainstaluj aplikację”</strong> (lub kliknij przycisk <em>📲 Zainstaluj</em> na górnym pasku).</p>
-        <p><strong>2. Nadpisywanie pliku .xlsx:</strong> Użyj <strong>📂 Otwórz plik</strong> i wskaż swój plik Excela. Przycisk <strong>💾 Nadpisz plik</strong> zapisze zmiany bezpośrednio w tym samym pliku bez tworzenia kopii <code>(1)</code>, <code>(2)</code>.</p>
-        <p><strong>3. Ustawienia zaokrąglania minut:</strong> W menu <strong>⋮ Więcej</strong> (lub klikając pasek reguły nad kartami dni) możesz całkowicie wyłączyć zaokrąglanie minut albo ustawić własny krok (np. 5, 10, 15 min) i kierunek (na niekorzyść, do najbliższej minuty lub na korzyść). Zmiany aktualizują również formuły przy eksporcie do Excela.</p>
-        <p><strong>4. Osobny eksport wykazu po 16:00:</strong> W zakładce <strong>📊 Podsum. i Wykaz</strong> możesz wyeksportować wykaz godzin po 16:00 i wcześniejszych startów do osobnego pliku <strong>Excel (.xlsx)</strong> lub <strong>PDF (.pdf)</strong>.</p>
+      <h3 class="text-base font-bold text-[#041E49]">EWIDENCJA CZASU PRACY — Instrukcja obsługi i konfiguracji</h3>
+      <div class="text-xs text-[#444746] space-y-2.5 leading-relaxed">
+        <p><strong>1. Pliki Excel (.xlsx) i zapis:</strong> Kliknij <strong>📂 Otwórz plik</strong> na dolnym pasku, aby wczytać istniejący arkusz <code>.xlsx</code>, lub utwórz nowy szablon roczny w menu <strong>⋮ Więcej</strong>. Po wprowadzeniu zmian użyj <strong>💾 Nadpisz plik</strong>, aby zapisać dane bezpośrednio do wybranego pliku bez tworzenia duplikatów.</p>
+        <p><strong>2. Konfiguracja czasu pracy, normy i urlopów:</strong> W menu <strong>⋮ Więcej</strong> ustaw godzinę rozpoczęcia pracy (domyślnie <code>08:00</code>), dzienną normę godzin, imię i nazwisko / dane pracownika (widoczne w raportach) oraz roczny limit urlopu wypoczynkowego (np. <code>26</code> dni).</p>
+        <p><strong>3. Zaokrąglanie czasu wejścia i wyjścia:</strong> Kliknij pasek reguły nad kartami dni lub wejdź w ustawienia zaokrąglania w <strong>⋮ Więcej</strong>, aby włączyć lub wyłączyć zaokrąglanie, wybrać krok (np. <code>5</code>, <code>10</code> lub <code>15</code> minut) oraz kierunek: wejście w górę i wyjście w dół, do najbliższej minuty lub na korzyść pracownika. Reguła jest uwzględniana w obliczeniach i eksporcie.</p>
+        <p><strong>4. Praca z miesiącami, kartami dni i tabelą:</strong> Przełączaj karty miesięcy na górze lub użyj przycisku <strong>Dziś</strong>, aby od razu przejść do bieżącego miesiąca i karty dzisiejszego dnia. W miesiącu możesz przełączać podwidoki: <strong>📊 Podsum. i Wykaz</strong>, <strong>📱 Dni (Karty)</strong> oraz <strong>📋 Tabela</strong>, a także wybrać status dnia (np. praca, urlop wypoczynkowy, urlop na żądanie, opieka, konieczność wyższa, L4) i zaznaczyć wcześniejszy start.</p>
+        <p><strong>5. Podsumowanie roczne i eksport raportów:</strong> Zakładka <strong>📊 Podsumowanie Roczne</strong> podsumowuje cały rok, bilans godzin oraz wykorzystanie limitów urlopowych. Z poziomu miesiąca i podsumowania możesz eksportować raporty do <strong>Excel (.xlsx)</strong> oraz <strong>PDF (.pdf)</strong>, a w <strong>📊 Podsum. i Wykaz</strong> wygenerować osobny wykaz pracy po godzinie końcowej i wcześniejszych startów.</p>
       </div>
       <button onclick="closeHelpModal()" class="w-full py-2.5 rounded-xl bg-[#0B57D0] text-white text-xs font-bold">
         Rozumiem
@@ -4216,7 +4217,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.25';
+    const APP_VERSION = '1.4.27';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
