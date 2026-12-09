@@ -1,6 +1,6 @@
 {
   "name": "ewidencja-czasu-pracy-android",
-  "version": "1.4.33",
+  "version": "1.4.34",
   "private": true,
   "scripts": {
     "build": "rm -rf www && mkdir -p www/vendor && cp -f index.html manifest.json icon-192.png icon-512.png app.js style.css sw.js android-file-helper.js www/ 2>/dev/null || true && cp -rf vendor/* www/vendor/ 2>/dev/null || true && test -f www/index.html"
