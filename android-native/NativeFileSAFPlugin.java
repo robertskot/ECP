@@ -303,4 +303,28 @@ public class NativeFileSAFPlugin extends Plugin {
         } catch (Exception ignored) {}
         return result;
     }
+
+    @PluginMethod
+    public void updateTodayWidgetData(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (ctx == null) {
+                call.resolve();
+                return;
+            }
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences(EcpTodayWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+            android.content.SharedPreferences.Editor ed = prefs.edit();
+            if (call.hasKey("date")) ed.putString(EcpTodayWidgetProvider.KEY_DATE, call.getString("date", ""));
+            if (call.hasKey("dayMeta")) ed.putString(EcpTodayWidgetProvider.KEY_DAY_META, call.getString("dayMeta", ""));
+            if (call.hasKey("status")) ed.putString(EcpTodayWidgetProvider.KEY_STATUS, call.getString("status", ""));
+            if (call.hasKey("times")) ed.putString(EcpTodayWidgetProvider.KEY_TIMES, call.getString("times", ""));
+            if (call.hasKey("workTime")) ed.putString(EcpTodayWidgetProvider.KEY_WORK_TIME, call.getString("workTime", "00:00"));
+            if (call.hasKey("extra")) ed.putString(EcpTodayWidgetProvider.KEY_EXTRA, call.getString("extra", ""));
+            ed.apply();
+            EcpTodayWidgetProvider.refreshAllWidgets(ctx);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Widget update error: " + e.getMessage());
+        }
+    }
 }
