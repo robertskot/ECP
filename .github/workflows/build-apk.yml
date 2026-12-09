@@ -74,7 +74,7 @@ jobs:
           done
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ] && ! grep -q "EcpTodayWidgetProvider" "$MANIFEST"; then
-            python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); r = "        <receiver android:name=\".EcpTodayWidgetProvider\" android:exported=\"false\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" /></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/ecp_today_widget_info\" /></receiver>\n    </application>"; p.write_text(t.replace("</application>", r, 1) if "</application>" in t else t, encoding="utf-8")'
+            python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); r = "        <receiver android:name=\".EcpTodayWidgetProvider\" android:exported=\"true\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" /></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/ecp_today_widget_info\" /></receiver>\n    </application>"; p.write_text(t.replace("</application>", r, 1) if "</application>" in t else t, encoding="utf-8")'
           fi
 
       - name: Synchronizuj Capacitor
