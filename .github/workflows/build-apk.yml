@@ -52,17 +52,28 @@ jobs:
             npx cap add android
           fi
 
-      - name: Zainstaluj natywny plugin SAF i ikony aplikacji Android
+      - name: Zainstaluj natywny plugin SAF
         run: |
           PKG_DIR="android/app/src/main/java/pl/robertskot/ewidencjaczasupracy"
           mkdir -p "$PKG_DIR"
           cp -f android-native/NativeFileSAFPlugin.java "$PKG_DIR/NativeFileSAFPlugin.java"
           cp -f android-native/MainActivity.java "$PKG_DIR/MainActivity.java"
-          python3 -c '
-import os
+
+      - name: Synchronizuj Capacitor
+        run: npx cap sync android
+
+      - name: Podmien ikony startowe Android (mipmap) na ECP
+        run: |
+          python3 - << 'PYEOF'
+import os, shutil
 from PIL import Image
-src = "icon-512.png" if os.path.exists("icon-512.png") else "icon-192.png"
-if os.path.exists(src):
+
+anydpi_dir = "android/app/src/main/res/mipmap-anydpi-v26"
+if os.path.isdir(anydpi_dir):
+    shutil.rmtree(anydpi_dir, ignore_errors=True)
+
+src = "icon-512.png" if os.path.exists("icon-512.png") else ("icon-192.png" if os.path.exists("icon-192.png") else None)
+if src:
     im = Image.open(src).convert("RGBA")
     sizes = {
         "mipmap-mdpi": 48,
@@ -75,12 +86,9 @@ if os.path.exists(src):
         out_dir = os.path.join("android/app/src/main/res", folder)
         os.makedirs(out_dir, exist_ok=True)
         resized = im.resize((px, px), Image.Resampling.LANCZOS)
-        for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+        for fname in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png"):
             resized.save(os.path.join(out_dir, fname), format="PNG")
-'
-
-      - name: Synchronizuj Capacitor
-        run: npx cap sync android
+PYEOF
 
       - name: Buduj APK
         run: |
