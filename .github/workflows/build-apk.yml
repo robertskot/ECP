@@ -52,12 +52,30 @@ jobs:
             npx cap add android
           fi
 
-      - name: Zainstaluj natywny plugin SAF
+      - name: Zainstaluj natywny plugin SAF oraz widzet Dzis
         run: |
           PKG_DIR="android/app/src/main/java/pl/robertskot/ewidencjaczasupracy"
-          mkdir -p "$PKG_DIR"
-          cp -f android-native/NativeFileSAFPlugin.java "$PKG_DIR/NativeFileSAFPlugin.java"
-          cp -f android-native/MainActivity.java "$PKG_DIR/MainActivity.java"
+          RES_DIR="android/app/src/main/res"
+          mkdir -p "$PKG_DIR" "$RES_DIR/layout" "$RES_DIR/xml"
+          for SRC_ROOT in "android-native" "."; do
+            [ -f "$SRC_ROOT/NativeFileSAFPlugin.java" ] && cp -f "$SRC_ROOT/NativeFileSAFPlugin.java" "$PKG_DIR/NativeFileSAFPlugin.java" && break
+          done
+          for SRC_ROOT in "android-native" "."; do
+            [ -f "$SRC_ROOT/MainActivity.java" ] && cp -f "$SRC_ROOT/MainActivity.java" "$PKG_DIR/MainActivity.java" && break
+          done
+          for SRC_ROOT in "android-native" "."; do
+            [ -f "$SRC_ROOT/EcpTodayWidgetProvider.java" ] && cp -f "$SRC_ROOT/EcpTodayWidgetProvider.java" "$PKG_DIR/EcpTodayWidgetProvider.java" && break
+          done
+          for SRC_ROOT in "android-native" "."; do
+            [ -f "$SRC_ROOT/ecp_today_widget.xml" ] && cp -f "$SRC_ROOT/ecp_today_widget.xml" "$RES_DIR/layout/ecp_today_widget.xml" && break
+          done
+          for SRC_ROOT in "android-native" "."; do
+            [ -f "$SRC_ROOT/ecp_today_widget_info.xml" ] && cp -f "$SRC_ROOT/ecp_today_widget_info.xml" "$RES_DIR/xml/ecp_today_widget_info.xml" && break
+          done
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q "EcpTodayWidgetProvider" "$MANIFEST"; then
+            python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); r = "        <receiver android:name=\".EcpTodayWidgetProvider\" android:exported=\"false\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" /></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/ecp_today_widget_info\" /></receiver>\n    </application>"; p.write_text(t.replace("</application>", r, 1) if "</application>" in t else t, encoding="utf-8")'
+          fi
 
       - name: Synchronizuj Capacitor
         run: npx cap sync android
