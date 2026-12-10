@@ -278,10 +278,20 @@ public class NativeFileSAFPlugin extends Plugin {
             if (activity != null) {
                 activity.runOnUiThread(() -> {
                     try {
+                        activity.moveTaskToBack(true);
+                    } catch (Exception ignored) {}
+                    try {
                         activity.finishAffinity();
                     } catch (Exception ignored) {
-                        activity.finish();
+                        try {
+                            activity.finish();
+                        } catch (Exception ignored2) {}
                     }
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                        try {
+                            android.os.Process.killProcess(android.os.Process.myPid());
+                        } catch (Exception ignored) {}
+                    }, 200);
                 });
             }
         } catch (Throwable e) {
