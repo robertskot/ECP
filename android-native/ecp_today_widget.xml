@@ -72,86 +72,48 @@
             android:textSize="12sp" />
 
         <TextView
-            android:id="@+id/btn_in_minus"
-            android:layout_width="28dp"
+            android:id="@+id/widget_in_val"
+            android:layout_width="wrap_content"
             android:layout_height="28dp"
-            android:layout_marginLeft="4dp"
+            android:layout_marginLeft="6dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
             android:gravity="center"
             android:background="#F1F5F9"
-            android:text="-"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_in_val"
-            android:layout_width="46dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
             android:text="--:--"
             android:textColor="#1F1F1F"
             android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btn_in_plus"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:background="#F1F5F9"
-            android:text="+"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="10dp"
+            android:layout_marginLeft="12dp"
             android:text="Wyj:"
             android:textColor="#444746"
             android:textSize="12sp" />
 
         <TextView
-            android:id="@+id/btn_out_minus"
-            android:layout_width="28dp"
+            android:id="@+id/widget_out_val"
+            android:layout_width="wrap_content"
             android:layout_height="28dp"
-            android:layout_marginLeft="4dp"
+            android:layout_marginLeft="6dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
             android:gravity="center"
             android:background="#F1F5F9"
-            android:text="-"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_out_val"
-            android:layout_width="46dp"
-            android:layout_height="wrap_content"
-            android:gravity="center"
             android:text="--:--"
             android:textColor="#1F1F1F"
             android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btn_out_plus"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:background="#F1F5F9"
-            android:text="+"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_time_now"
             android:layout_width="wrap_content"
             android:layout_height="28dp"
-            android:layout_marginLeft="8dp"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:layout_marginLeft="10dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
             android:gravity="center"
             android:background="#E8F0FE"
             android:text="Teraz"

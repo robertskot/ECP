@@ -18,9 +18,7 @@ import java.util.Locale;
 public class EcpTodayWidgetProvider extends AppWidgetProvider {
 
     public static final String PREFS_NAME = "ecp_today_widget_prefs";
-    public static final String ACTION_ADJUST = "pl.robertskot.ewidencjaczasupracy.ACTION_WIDGET_ADJUST";
-    public static final String EXTRA_FIELD = "field";       // "in" | "out" | "now"
-    public static final String EXTRA_DELTA = "delta_mins";  // e.g. -5, +5
+    public static final String ACTION_SET_NOW = "pl.robertskot.ewidencjaczasupracy.ACTION_WIDGET_SET_NOW";
 
     public static final String KEY_DATE = "today_date";
     public static final String KEY_DAY_META = "today_day_meta";
@@ -43,15 +41,15 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
     public static String buildDefaultDayMeta(Date d) {
         Calendar cal = Calendar.getInstance();
         cal.setTime(d);
-        String[] plDays = {"Ndz", "Pon", "Wt", "Sr", "Czw", "Pt", "Sob"};
+        String[] plDays = {"Ndz", "Pon", "Wt", "Śr", "Czw", "Pt", "Sob"};
         int dow = cal.get(Calendar.DAY_OF_WEEK);
         String dayName = plDays[Math.max(0, Math.min(6, dow - 1))];
         boolean isWeekend = (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY);
         return dayName + " • " + (isWeekend ? "Weekend" : "Roboczy");
     }
 
-    public static void ensureCurrentDayRollover(Context context) {
-        if (context == null) return;
+    public static boolean ensureCurrentDayRollover(Context context) {
+        if (context == null) return false;
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String todayStr = getCurrentDateStr();
@@ -68,9 +66,11 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
                 ed.putBoolean(KEY_PENDING_DIRTY, false);
                 ed.putLong(KEY_UPDATED_AT, System.currentTimeMillis());
                 ed.apply();
+                return true;
             }
         } catch (Exception ignored) {
         }
+        return false;
     }
 
     @Override
@@ -86,16 +86,16 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         super.onReceive(context, intent);
         if (context == null || intent == null) return;
         String action = intent.getAction();
-        if (Intent.ACTION_DATE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+        if (Intent.ACTION_DATE_CHANGED.equals(action)
+                || Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             ensureCurrentDayRollover(context);
             refreshAllWidgets(context);
             return;
         }
-        if (ACTION_ADJUST.equals(action)) {
+        if (ACTION_SET_NOW.equals(action)) {
             ensureCurrentDayRollover(context);
-            String field = intent.getStringExtra(EXTRA_FIELD);
-            int delta = intent.getIntExtra(EXTRA_DELTA, 0);
-            handleInlineAdjustment(context, field, delta);
+            handleSetNow(context);
         }
     }
 
@@ -181,34 +181,21 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static void handleInlineAdjustment(Context context, String field, int deltaMins) {
+    private static void handleSetNow(Context context) {
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            int startHour = prefs.getInt(KEY_START_HOUR, 8);
             String inStr = prefs.getString(KEY_IN_TIME, "");
             String outStr = prefs.getString(KEY_OUT_TIME, "");
 
             Calendar cal = Calendar.getInstance();
             int nowMins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+            String nowStr = formatMinsToTime(nowMins);
 
-            if ("now".equals(field)) {
-                int inMins = parseTimeToMins(inStr);
-                if (inMins < 0) {
-                    inStr = formatMinsToTime(nowMins);
-                } else {
-                    outStr = formatMinsToTime(Math.max(inMins, nowMins));
-                }
-            } else if ("in".equals(field)) {
-                int base = parseTimeToMins(inStr);
-                if (base < 0) base = startHour * 60;
-                inStr = formatMinsToTime(base + deltaMins);
-            } else if ("out".equals(field)) {
-                int base = parseTimeToMins(outStr);
-                if (base < 0) {
-                    int inBase = parseTimeToMins(inStr);
-                    base = (inBase >= 0 ? inBase : startHour * 60) + 8 * 60;
-                }
-                outStr = formatMinsToTime(base + deltaMins);
+            int inMins = parseTimeToMins(inStr);
+            if (inMins < 0) {
+                inStr = nowStr;
+            } else {
+                outStr = formatMinsToTime(Math.max(inMins, nowMins));
             }
 
             recalculateAndSaveTimes(context, inStr, outStr);
@@ -232,11 +219,9 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static PendingIntent makeAdjustPendingIntent(Context context, int requestCode, String field, int deltaMins) {
+    private static PendingIntent makeSetNowPendingIntent(Context context, int requestCode) {
         Intent intent = new Intent(context, EcpTodayWidgetProvider.class);
-        intent.setAction(ACTION_ADJUST);
-        intent.putExtra(EXTRA_FIELD, field);
-        intent.putExtra(EXTRA_DELTA, deltaMins);
+        intent.setAction(ACTION_SET_NOW);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -245,7 +230,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         return PendingIntent.getBroadcast(context, requestCode, intent, flags);
     }
 
-    private static PendingIntent makeManualEditPendingIntent(Context context, int requestCode, String targetField) {
+    private static PendingIntent makeClockEditPendingIntent(Context context, int requestCode, String targetField) {
         Intent intent = new Intent(context, WidgetTimeEditActivity.class);
         intent.putExtra("target_field", targetField);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -281,11 +266,6 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             int idStatus = context.getResources().getIdentifier("widget_status", "id", context.getPackageName());
             int idInVal = context.getResources().getIdentifier("widget_in_val", "id", context.getPackageName());
             int idOutVal = context.getResources().getIdentifier("widget_out_val", "id", context.getPackageName());
-
-            int idInMinus = context.getResources().getIdentifier("btn_in_minus", "id", context.getPackageName());
-            int idInPlus = context.getResources().getIdentifier("btn_in_plus", "id", context.getPackageName());
-            int idOutMinus = context.getResources().getIdentifier("btn_out_minus", "id", context.getPackageName());
-            int idOutPlus = context.getResources().getIdentifier("btn_out_plus", "id", context.getPackageName());
             int idBtnNow = context.getResources().getIdentifier("btn_time_now", "id", context.getPackageName());
 
             if (idDate != 0) views.setTextViewText(idDate, dateStr);
@@ -295,14 +275,9 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             if (idInVal != 0) views.setTextViewText(idInVal, (inTime == null || inTime.isEmpty()) ? "--:--" : inTime);
             if (idOutVal != 0) views.setTextViewText(idOutVal, (outTime == null || outTime.isEmpty()) ? "--:--" : outTime);
 
-            if (idInVal != 0) views.setOnClickPendingIntent(idInVal, makeManualEditPendingIntent(context, appWidgetId * 10 + 6, "in"));
-            if (idOutVal != 0) views.setOnClickPendingIntent(idOutVal, makeManualEditPendingIntent(context, appWidgetId * 10 + 7, "out"));
-
-            if (idInMinus != 0) views.setOnClickPendingIntent(idInMinus, makeAdjustPendingIntent(context, appWidgetId * 10 + 1, "in", -5));
-            if (idInPlus != 0) views.setOnClickPendingIntent(idInPlus, makeAdjustPendingIntent(context, appWidgetId * 10 + 2, "in", 5));
-            if (idOutMinus != 0) views.setOnClickPendingIntent(idOutMinus, makeAdjustPendingIntent(context, appWidgetId * 10 + 3, "out", -5));
-            if (idOutPlus != 0) views.setOnClickPendingIntent(idOutPlus, makeAdjustPendingIntent(context, appWidgetId * 10 + 4, "out", 5));
-            if (idBtnNow != 0) views.setOnClickPendingIntent(idBtnNow, makeAdjustPendingIntent(context, appWidgetId * 10 + 5, "now", 0));
+            if (idInVal != 0) views.setOnClickPendingIntent(idInVal, makeClockEditPendingIntent(context, appWidgetId * 10 + 6, "in"));
+            if (idOutVal != 0) views.setOnClickPendingIntent(idOutVal, makeClockEditPendingIntent(context, appWidgetId * 10 + 7, "out"));
+            if (idBtnNow != 0) views.setOnClickPendingIntent(idBtnNow, makeSetNowPendingIntent(context, appWidgetId * 10 + 5));
 
             appWidgetManager.updateAppWidget(appWidgetId, views);
         } catch (Exception ignored) {
