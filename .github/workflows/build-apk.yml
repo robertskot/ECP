@@ -90,20 +90,20 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
-            python3 -c '
+            python3 - << 'PYEOF'
 import pathlib
 p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
 t = p.read_text(encoding="utf-8")
-perm = "<uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\" />"
+perm = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 if "REQUEST_INSTALL_PACKAGES" not in t and "<manifest" in t:
     idx = t.find(">")
     if idx != -1:
         t = t[:idx+1] + "\n    " + perm + t[idx+1:]
-provider_xml = "        <provider android:name=\"androidx.core.content.FileProvider\" android:authorities=\"\${applicationId}.fileprovider\" android:exported=\"false\" android:grantUriPermissions=\"true\"><meta-data android:name=\"android.support.FILE_PROVIDER_PATHS\" android:resource=\"@xml/apk_file_paths\" /></provider>"
+provider_xml = '        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_file_paths" /></provider>'
 if "androidx.core.content.FileProvider" not in t and "</application>" in t:
     t = t.replace("</application>", provider_xml + "\n    </application>", 1)
 p.write_text(t, encoding="utf-8")
-'
+PYEOF
           fi
           mkdir -p android/app/src/main/res/xml
           cat > android/app/src/main/res/xml/apk_file_paths.xml << 'EOF'
@@ -115,15 +115,18 @@ p.write_text(t, encoding="utf-8")
 EOF
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            python3 -c '
-import pathlib, re
+            RUN_NUM="${{ github.run_number }}" python3 - << 'PYEOF'
+import pathlib, os, re
 p = pathlib.Path("android/app/build.gradle")
 t = p.read_text(encoding="utf-8")
-run_num = int("${{ github.run_number }}" or "1")
+try:
+    run_num = int(os.environ.get("RUN_NUM", "1") or "1")
+except ValueError:
+    run_num = 1
 code_val = 1000 + run_num
 t = re.sub(r"versionCode\s+\d+", f"versionCode {code_val}", t, count=1)
 p.write_text(t, encoding="utf-8")
-'
+PYEOF
           fi
 
       - name: Odtworz klucz podpisu (jesli skonfigurowano Secrets)
@@ -136,20 +139,29 @@ p.write_text(t, encoding="utf-8")
         run: |
           mkdir -p android/keystore
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/keystore/release.jks
-          python3 -c '
+          python3 - << 'PYEOF'
 import pathlib, os
 p = pathlib.Path("android/app/build.gradle")
 t = p.read_text(encoding="utf-8")
-store_pass = os.environ.get("ANDROID_STORE_PASSWORD", "").replace("\"", "\\\"")
-key_alias = os.environ.get("ANDROID_KEY_ALIAS", "").replace("\"", "\\\"")
-key_pass = os.environ.get("ANDROID_KEY_PASSWORD", "").replace("\"", "\\\"")
-signing_block = f"\n    signingConfigs {{\n        customRelease {{\n            storeFile file(\"../keystore/release.jks\")\n            storePassword \"{store_pass}\"\n            keyAlias \"{key_alias}\"\n            keyPassword \"{key_pass}\"\n        }}\n    }}\n"
+store_pass = os.environ.get("ANDROID_STORE_PASSWORD", "").replace('\\', '\\\\').replace('"', '\\"')
+key_alias = os.environ.get("ANDROID_KEY_ALIAS", "").replace('\\', '\\\\').replace('"', '\\"')
+key_pass = os.environ.get("ANDROID_KEY_PASSWORD", "").replace('\\', '\\\\').replace('"', '\\"')
+signing_block = (
+    "\n    signingConfigs {\n"
+    "        customRelease {\n"
+    '            storeFile file("../keystore/release.jks")\n'
+    f'            storePassword "{store_pass}"\n'
+    f'            keyAlias "{key_alias}"\n'
+    f'            keyPassword "{key_pass}"\n'
+    "        }\n"
+    "    }\n"
+)
 if "signingConfigs" not in t and "buildTypes" in t:
     t = t.replace("buildTypes", signing_block + "\n    buildTypes", 1)
 if "debug {" in t and "signingConfig signingConfigs.customRelease" not in t:
     t = t.replace("debug {", "debug {\n            signingConfig signingConfigs.customRelease", 1)
 p.write_text(t, encoding="utf-8")
-'
+PYEOF
 
       - name: Buduj APK
         run: |
