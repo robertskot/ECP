@@ -9,6 +9,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.widget.RemoteViews;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -19,6 +23,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
 
     public static final String PREFS_NAME = "ecp_today_widget_prefs";
     public static final String ACTION_SET_NOW = "pl.robertskot.ewidencjaczasupracy.ACTION_WIDGET_SET_NOW";
+    public static final String ACTION_SAVE_OPEN = "pl.robertskot.ewidencjaczasupracy.ACTION_WIDGET_SAVE_OPEN";
 
     public static final String KEY_DATE = "today_date";
     public static final String KEY_DAY_META = "today_day_meta";
@@ -33,6 +38,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
     public static final String KEY_ROUND_MODE = "round_mode";
     public static final String KEY_PENDING_DIRTY = "pending_dirty";
     public static final String KEY_UPDATED_AT = "updated_at";
+    public static final String KEY_PENDING_QUEUE = "pending_day_edits_json";
 
     public static String getCurrentDateStr() {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
@@ -48,6 +54,40 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         return dayName + " • " + (isWeekend ? "Weekend" : "Roboczy");
     }
 
+    public static void enqueueDayEdit(Context context, String dateStr, String inTime, String outTime, String status, String earlyStart, long updatedAt) {
+        if (context == null || dateStr == null || dateStr.trim().isEmpty()) return;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String raw = prefs.getString(KEY_PENDING_QUEUE, "[]");
+            JSONArray arr;
+            try {
+                arr = new JSONArray(raw);
+            } catch (Exception e) {
+                arr = new JSONArray();
+            }
+
+            JSONArray nextArr = new JSONArray();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item != null && !dateStr.equals(item.optString("dateStr", ""))) {
+                    nextArr.put(item);
+                }
+            }
+
+            JSONObject entry = new JSONObject();
+            entry.put("dateStr", dateStr);
+            entry.put("inTime", inTime != null ? inTime.trim() : "");
+            entry.put("outTime", outTime != null ? outTime.trim() : "");
+            entry.put("status", status != null ? status : "Praca");
+            entry.put("earlyStart", earlyStart != null ? earlyStart : "Nie");
+            entry.put("updatedAt", updatedAt > 0 ? updatedAt : System.currentTimeMillis());
+            nextArr.put(entry);
+
+            prefs.edit().putString(KEY_PENDING_QUEUE, nextArr.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
     public static boolean ensureCurrentDayRollover(Context context) {
         if (context == null) return false;
         try {
@@ -55,6 +95,19 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             String todayStr = getCurrentDateStr();
             String savedDate = prefs.getString(KEY_DATE, "");
             if (!todayStr.equals(savedDate)) {
+                if (savedDate != null && !savedDate.isEmpty()) {
+                    String prevIn = prefs.getString(KEY_IN_TIME, "");
+                    String prevOut = prefs.getString(KEY_OUT_TIME, "");
+                    String prevStatus = prefs.getString(KEY_STATUS, "Praca");
+                    String prevEarly = prefs.getString(KEY_EARLY_START, "Nie");
+                    boolean prevDirty = prefs.getBoolean(KEY_PENDING_DIRTY, false);
+                    long prevTs = prefs.getLong(KEY_UPDATED_AT, System.currentTimeMillis());
+                    boolean hasAnyTime = (prevIn != null && !prevIn.trim().isEmpty()) || (prevOut != null && !prevOut.trim().isEmpty());
+                    if (prevDirty || hasAnyTime) {
+                        enqueueDayEdit(context, savedDate, prevIn, prevOut, prevStatus, prevEarly, prevTs);
+                    }
+                }
+
                 SharedPreferences.Editor ed = prefs.edit();
                 ed.putString(KEY_DATE, todayStr);
                 ed.putString(KEY_DAY_META, buildDefaultDayMeta(new Date()));
@@ -96,6 +149,41 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         if (ACTION_SET_NOW.equals(action)) {
             ensureCurrentDayRollover(context);
             handleSetNow(context);
+            return;
+        }
+        if (ACTION_SAVE_OPEN.equals(action)) {
+            ensureCurrentDayRollover(context);
+            handleSaveAndOpenIfComplete(context);
+        }
+    }
+
+    private static void handleSaveAndOpenIfComplete(Context context) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String todayStr = prefs.getString(KEY_DATE, getCurrentDateStr());
+            String inStr = prefs.getString(KEY_IN_TIME, "");
+            String outStr = prefs.getString(KEY_OUT_TIME, "");
+            int inMins = parseTimeToMins(inStr);
+            int outMins = parseTimeToMins(outStr);
+            if (inMins < 0 || outMins < 0) {
+                Toast.makeText(context, "Uzupełnij obie godziny: wejścia i wyjścia", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            String status = prefs.getString(KEY_STATUS, "Praca");
+            String earlyStart = prefs.getString(KEY_EARLY_START, "Nie");
+            long ts = System.currentTimeMillis();
+            prefs.edit().putBoolean(KEY_PENDING_DIRTY, true).putLong(KEY_UPDATED_AT, ts).apply();
+            enqueueDayEdit(context, todayStr, inStr, outStr, status, earlyStart, ts);
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.setAction(Intent.ACTION_MAIN);
+            openIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            openIntent.putExtra("ecp_open_today", true);
+            openIntent.putExtra("ecp_widget_save", true);
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            context.startActivity(openIntent);
+        } catch (Exception ignored) {
         }
     }
 
@@ -149,6 +237,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             String todayStr = getCurrentDateStr();
             int startHour = prefs.getInt(KEY_START_HOUR, 8);
             String earlyStart = prefs.getString(KEY_EARLY_START, "Nie");
+            String status = prefs.getString(KEY_STATUS, "Praca");
             boolean roundEnabled = prefs.getBoolean(KEY_ROUND_ENABLED, true);
             int roundStep = prefs.getInt(KEY_ROUND_STEP, 5);
             String roundMode = prefs.getString(KEY_ROUND_MODE, "strict");
@@ -167,15 +256,17 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
                 workMins = Math.max(0, jMins - iMins);
             }
 
+            long ts = System.currentTimeMillis();
             SharedPreferences.Editor ed = prefs.edit();
             ed.putString(KEY_DATE, todayStr);
             ed.putString(KEY_IN_TIME, cleanIn);
             ed.putString(KEY_OUT_TIME, cleanOut);
             ed.putString(KEY_WORK_TIME, formatDurationHHMM(workMins));
             ed.putBoolean(KEY_PENDING_DIRTY, true);
-            ed.putLong(KEY_UPDATED_AT, System.currentTimeMillis());
+            ed.putLong(KEY_UPDATED_AT, ts);
             ed.apply();
 
+            enqueueDayEdit(context, todayStr, cleanIn, cleanOut, status, earlyStart, ts);
             refreshAllWidgets(context);
         } catch (Exception ignored) {
         }
@@ -230,6 +321,17 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         return PendingIntent.getBroadcast(context, requestCode, intent, flags);
     }
 
+    private static PendingIntent makeSaveOpenPendingIntent(Context context, int requestCode) {
+        Intent intent = new Intent(context, EcpTodayWidgetProvider.class);
+        intent.setAction(ACTION_SAVE_OPEN);
+
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getBroadcast(context, requestCode, intent, flags);
+    }
+
     private static PendingIntent makeClockEditPendingIntent(Context context, int requestCode, String targetField) {
         Intent intent = new Intent(context, WidgetTimeEditActivity.class);
         intent.putExtra("target_field", targetField);
@@ -267,6 +369,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             int idInVal = context.getResources().getIdentifier("widget_in_val", "id", context.getPackageName());
             int idOutVal = context.getResources().getIdentifier("widget_out_val", "id", context.getPackageName());
             int idBtnNow = context.getResources().getIdentifier("btn_time_now", "id", context.getPackageName());
+            int idBtnSave = context.getResources().getIdentifier("btn_save_widget", "id", context.getPackageName());
 
             if (idDate != 0) views.setTextViewText(idDate, dateStr);
             if (idMeta != 0) views.setTextViewText(idMeta, dayMeta);
@@ -278,6 +381,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             if (idInVal != 0) views.setOnClickPendingIntent(idInVal, makeClockEditPendingIntent(context, appWidgetId * 10 + 6, "in"));
             if (idOutVal != 0) views.setOnClickPendingIntent(idOutVal, makeClockEditPendingIntent(context, appWidgetId * 10 + 7, "out"));
             if (idBtnNow != 0) views.setOnClickPendingIntent(idBtnNow, makeSetNowPendingIntent(context, appWidgetId * 10 + 5));
+            if (idBtnSave != 0) views.setOnClickPendingIntent(idBtnSave, makeSaveOpenPendingIntent(context, appWidgetId * 10 + 8));
 
             appWidgetManager.updateAppWidget(appWidgetId, views);
         } catch (Exception ignored) {

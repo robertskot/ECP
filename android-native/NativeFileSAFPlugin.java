@@ -305,7 +305,7 @@ public class NativeFileSAFPlugin extends Plugin {
         return result;
     }
 
-        @PluginMethod
+            @PluginMethod
     public void updateTodayWidgetData(PluginCall call) {
         try {
             Context ctx = getContext();
@@ -314,6 +314,7 @@ public class NativeFileSAFPlugin extends Plugin {
                 return;
             }
             android.content.SharedPreferences prefs = ctx.getSharedPreferences("ecp_today_widget_prefs", Context.MODE_PRIVATE);
+            String queuedJson = prefs.getString("pending_day_edits_json", "[]");
             boolean hasPending = prefs.getBoolean("pending_dirty", false);
             String pendingDate = prefs.getString("today_date", "");
             String pendingIn = prefs.getString("today_in_time", "");
@@ -326,46 +327,36 @@ public class NativeFileSAFPlugin extends Plugin {
             ret.put("pendingInTime", pendingIn != null ? pendingIn : "");
             ret.put("pendingOutTime", pendingOut != null ? pendingOut : "");
             ret.put("pendingUpdatedAt", pendingTs);
+            ret.put("queuedEditsJson", queuedJson != null ? queuedJson : "[]");
 
+            android.content.SharedPreferences.Editor ed = prefs.edit();
+            String vDate = call.getString("date");
+            if (vDate != null && !vDate.equals(pendingDate)) {
+                ed.putString("today_date", vDate);
+            }
             if (!hasPending) {
-                android.content.SharedPreferences.Editor ed = prefs.edit();
-                String vDate = call.getString("date");
                 if (vDate != null) ed.putString("today_date", vDate);
-
                 String vDayMeta = call.getString("dayMeta");
                 if (vDayMeta != null) ed.putString("today_day_meta", vDayMeta);
-
                 String vStatus = call.getString("status");
                 if (vStatus != null) ed.putString("today_status", vStatus);
-
                 String vIn = call.getString("inTime");
                 if (vIn != null) ed.putString("today_in_time", vIn);
-
                 String vOut = call.getString("outTime");
                 if (vOut != null) ed.putString("today_out_time", vOut);
-
                 String vWorkTime = call.getString("workTime");
                 if (vWorkTime != null) ed.putString("today_work_time", vWorkTime);
-
                 String vEarly = call.getString("earlyStart");
                 if (vEarly != null) ed.putString("today_early_start", vEarly);
-
                 Integer vStartHour = call.getInt("workStartHour");
                 if (vStartHour != null) ed.putInt("work_start_hour", vStartHour);
-
                 Boolean vRoundEn = call.getBoolean("roundEnabled");
                 if (vRoundEn != null) ed.putBoolean("round_enabled", vRoundEn);
-
                 Integer vRoundStep = call.getInt("roundStep");
                 if (vRoundStep != null) ed.putInt("round_step", vRoundStep);
-
                 String vRoundMode = call.getString("roundMode");
                 if (vRoundMode != null) ed.putString("round_mode", vRoundMode);
-
-                ed.apply();
             } else {
-                android.content.SharedPreferences.Editor ed = prefs.edit();
-                String vDate = call.getString("date");
                 if (vDate != null) ed.putString("today_date", vDate);
                 String vDayMeta = call.getString("dayMeta");
                 if (vDayMeta != null) ed.putString("today_day_meta", vDayMeta);
@@ -382,8 +373,9 @@ public class NativeFileSAFPlugin extends Plugin {
                 String vRoundMode = call.getString("roundMode");
                 if (vRoundMode != null) ed.putString("round_mode", vRoundMode);
                 ed.putBoolean("pending_dirty", false);
-                ed.apply();
             }
+            ed.putString("pending_day_edits_json", "[]");
+            ed.apply();
 
             try {
                 Class<?> providerCls = Class.forName("pl.robertskot.ewidencjaczasupracy.EcpTodayWidgetProvider");
