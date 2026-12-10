@@ -88,45 +88,16 @@ jobs:
 
       - name: Skonfiguruj FileProvider, REQUEST_INSTALL_PACKAGES oraz versionCode
         run: |
+          mkdir -p android/app/src/main/res/xml
+          echo "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHBhdGhzIHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8ZXh0ZXJuYWwtZmlsZXMtcGF0aCBuYW1lPSJhcGtfdXBkYXRlcyIgcGF0aD0iRG93bmxvYWQvdXBkYXRlcy8iIC8+CiAgICA8Y2FjaGUtcGF0aCBuYW1lPSJhcGtfdXBkYXRlc19jYWNoZSIgcGF0aD0idXBkYXRlcy8iIC8+CjwvcGF0aHM+Cg==" | base64 -d > android/app/src/main/res/xml/apk_file_paths.xml
+          test -s android/app/src/main/res/xml/apk_file_paths.xml
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ]; then
-            python3 - << 'PYEOF'
-            import pathlib
-            p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-            t = p.read_text(encoding="utf-8")
-            perm = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
-            if "REQUEST_INSTALL_PACKAGES" not in t and "<manifest" in t:
-                idx = t.find(">")
-                if idx != -1:
-                    t = t[:idx+1] + "\n    " + perm + t[idx+1:]
-            provider_xml = '        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_file_paths" /></provider>'
-            if "androidx.core.content.FileProvider" not in t and "</application>" in t:
-                t = t.replace("</application>", provider_xml + "\n    </application>", 1)
-            p.write_text(t, encoding="utf-8")
-            PYEOF
+            python3 -c "import pathlib; p = pathlib.Path('android/app/src/main/AndroidManifest.xml'); t = p.read_text(encoding='utf-8'); perm = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'; t = (t[:t.find('>')+1] + '\n    ' + perm + t[t.find('>')+1:]) if ('REQUEST_INSTALL_PACKAGES' not in t and '<manifest' in t and t.find('>') != -1) else t; prov = '        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/apk_file_paths" /></provider>'; t = t.replace('</application>', prov + '\n    </application>', 1) if ('androidx.core.content.FileProvider' not in t and '</application>' in t) else t; p.write_text(t, encoding='utf-8')"
           fi
-          mkdir -p android/app/src/main/res/xml
-          cat > android/app/src/main/res/xml/apk_file_paths.xml << 'EOF'
-<?xml version="1.0" encoding="utf-8"?>
-<paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-files-path name="apk_updates" path="Download/updates/" />
-    <cache-path name="apk_updates_cache" path="updates/" />
-</paths>
-EOF
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            RUN_NUM="${{ github.run_number }}" python3 - << 'PYEOF'
-            import pathlib, os, re
-            p = pathlib.Path("android/app/build.gradle")
-            t = p.read_text(encoding="utf-8")
-            try:
-                run_num = int(os.environ.get("RUN_NUM", "1") or "1")
-            except ValueError:
-                run_num = 1
-            code_val = 1000 + run_num
-            t = re.sub(r"versionCode\s+\d+", f"versionCode {code_val}", t, count=1)
-            p.write_text(t, encoding="utf-8")
-            PYEOF
+            RUN_NUM="${{ github.run_number }}" python3 -c "import pathlib, os, re; p = pathlib.Path('android/app/build.gradle'); t = p.read_text(encoding='utf-8'); n = int(os.environ.get('RUN_NUM') or '1'); p.write_text(re.sub(r'versionCode\s+\d+', f'versionCode {1000 + n}', t, count=1), encoding='utf-8')"
           fi
 
       - name: Odtworz klucz podpisu (jesli skonfigurowano Secrets)
@@ -139,29 +110,7 @@ EOF
         run: |
           mkdir -p android/keystore
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/keystore/release.jks
-          python3 - << 'PYEOF'
-            import pathlib, os
-            p = pathlib.Path("android/app/build.gradle")
-            t = p.read_text(encoding="utf-8")
-            store_pass = os.environ.get("ANDROID_STORE_PASSWORD", "").replace('\\', '\\\\').replace('"', '\\"')
-            key_alias = os.environ.get("ANDROID_KEY_ALIAS", "").replace('\\', '\\\\').replace('"', '\\"')
-            key_pass = os.environ.get("ANDROID_KEY_PASSWORD", "").replace('\\', '\\\\').replace('"', '\\"')
-            signing_block = (
-                "\n    signingConfigs {\n"
-                "        customRelease {\n"
-                '            storeFile file("../keystore/release.jks")\n'
-                f'            storePassword "{store_pass}"\n'
-                f'            keyAlias "{key_alias}"\n'
-                f'            keyPassword "{key_pass}"\n'
-                "        }\n"
-                "    }\n"
-            )
-            if "signingConfigs" not in t and "buildTypes" in t:
-                t = t.replace("buildTypes", signing_block + "\n    buildTypes", 1)
-            if "debug {" in t and "signingConfig signingConfigs.customRelease" not in t:
-                t = t.replace("debug {", "debug {\n            signingConfig signingConfigs.customRelease", 1)
-            p.write_text(t, encoding="utf-8")
-            PYEOF
+          python3 -c "import pathlib, os; p = pathlib.Path('android/app/build.gradle'); t = p.read_text(encoding='utf-8'); sp = os.environ.get('ANDROID_STORE_PASSWORD', '').replace('\\', '\\\\').replace('"', '\\"'); ka = os.environ.get('ANDROID_KEY_ALIAS', '').replace('\\', '\\\\').replace('"', '\\"'); kp = os.environ.get('ANDROID_KEY_PASSWORD', '').replace('\\', '\\\\').replace('"', '\\"'); sb = '\n    signingConfigs {\n        customRelease {\n            storeFile file("../keystore/release.jks")\n            storePassword "' + sp + '"\n            keyAlias "' + ka + '"\n            keyPassword "' + kp + '"\n        }\n    }\n'; t = t.replace('buildTypes', sb + '\n    buildTypes', 1) if ('signingConfigs' not in t and 'buildTypes' in t) else t; t = t.replace('debug {', 'debug {\n            signingConfig signingConfigs.customRelease', 1) if ('debug {' in t and 'signingConfig signingConfigs.customRelease' not in t) else t; p.write_text(t, encoding='utf-8')"
 
       - name: Buduj APK
         run: |
