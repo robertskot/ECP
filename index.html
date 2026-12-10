@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.39" />
+  <meta name="app-version" content="1.4.6" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -704,7 +704,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.39</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.6</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -4353,9 +4353,18 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.39';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.4.6) ---
+    const APP_VERSION = '1.4.6';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
+    const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
+    const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
+    const TARGET_RELEASE_VERSION = '1.4.6';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.4.6.apk';
+    let availableUpdateInfo = {
+      version: TARGET_RELEASE_VERSION,
+      apkName: EXPECTED_APK_NAME,
+      downloadUrl: RELEASE_TAG_URL
+    };
 
     function parseVersionParts(verStr) {
       if (!verStr) return [];
@@ -4387,13 +4396,49 @@
       return null;
     }
 
-    async function checkForUpdates(manual = false) {
-      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
-        if (manual) showToast('Tryb offline APK — wersja lokalna v' + APP_VERSION);
-        return;
+    async function fetchReleaseApkInfo(timeoutMs = 6000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(`${RELEASE_API_URL}?t=${Date.now()}`, {
+          signal: controller.signal,
+          cache: 'no-store',
+          headers: { Accept: 'application/vnd.github+json' }
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        const assets = Array.isArray(data.assets) ? data.assets : [];
+        const apkAsset =
+          assets.find((item) => item && item.name === EXPECTED_APK_NAME) ||
+          assets.find((item) => item && typeof item.name === 'string' && item.name.endsWith('.apk'));
+        const verMatch = ((apkAsset && apkAsset.name) || data.tag_name || data.name || '').match(/v?(\d+\.\d+\.\d+)/i);
+        return {
+          version: verMatch ? verMatch[1] : TARGET_RELEASE_VERSION,
+          apkName: (apkAsset && apkAsset.name) || EXPECTED_APK_NAME,
+          downloadUrl: (apkAsset && apkAsset.browser_download_url) || RELEASE_TAG_URL
+        };
+      } catch (e) {
+        return null;
+      } finally {
+        clearTimeout(timer);
       }
+    }
+
+    function showUpdateBanner(versionStr, apkNameStr, downloadUrlStr) {
+      availableUpdateInfo = {
+        version: versionStr || TARGET_RELEASE_VERSION,
+        apkName: apkNameStr || EXPECTED_APK_NAME,
+        downloadUrl: downloadUrlStr || RELEASE_TAG_URL
+      };
+      const label = document.getElementById('remoteVersionLabel');
+      const banner = document.getElementById('updateAvailableBanner');
+      if (label) label.textContent = `v${availableUpdateInfo.version}`;
+      if (banner) banner.classList.remove('hidden');
+    }
+
+    async function checkForUpdates(manual = false) {
       if (!navigator.onLine) {
-        if (manual) showToast('Brak połączenia z internetem (tryb offline)');
+        if (manual) showToast('Brak połączenia z internetem — użyj przycisku ponownie offline/online');
         return;
       }
       if (manual) showToast('Sprawdzanie aktualizacji...');
@@ -4409,41 +4454,51 @@
           }
         }
 
+        const releaseInfo = await fetchReleaseApkInfo();
         const baseUrl = REMOTE_APP_URL.split('?')[0];
         const cacheBuster = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        const res = await fetch(`${baseUrl}?vcheck=${cacheBuster}`, {
-          cache: 'no-store',
-          headers: {
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Pragma': 'no-cache'
+        let remoteVer = releaseInfo ? releaseInfo.version : null;
+
+        try {
+          const res = await fetch(`${baseUrl}?vcheck=${cacheBuster}`, {
+            cache: 'no-store',
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Pragma': 'no-cache'
+            }
+          });
+          if (res && res.ok) {
+            const remoteHtml = await res.text();
+            const htmlVer = extractVersionFromHtml(remoteHtml);
+            if (htmlVer && (!remoteVer || compareVersions(htmlVer, remoteVer) > 0)) {
+              remoteVer = htmlVer;
+            }
           }
-        });
+        } catch (e) {}
 
-        if (!res.ok) {
-          if (manual) showToast('Nie udało się połączyć z serwerem aktualizacji');
-          return;
-        }
-
-        const remoteHtml = await res.text();
-        const remoteVer = extractVersionFromHtml(remoteHtml);
         const banner = document.getElementById('updateAvailableBanner');
-
         if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
-          document.getElementById('remoteVersionLabel').textContent = `v${remoteVer}`;
-          banner.classList.remove('hidden');
+          showUpdateBanner(
+            remoteVer,
+            releaseInfo && releaseInfo.apkName ? releaseInfo.apkName : EXPECTED_APK_NAME,
+            releaseInfo && releaseInfo.downloadUrl ? releaseInfo.downloadUrl : RELEASE_TAG_URL
+          );
           if (manual) {
             toggleMoreModal(false);
             showToast(`Dostępna nowa wersja: v${remoteVer}!`);
           }
         } else if (swWaitingOrNew) {
-          document.getElementById('remoteVersionLabel').textContent = 'nowa';
-          banner.classList.remove('hidden');
+          showUpdateBanner(
+            TARGET_RELEASE_VERSION,
+            releaseInfo && releaseInfo.apkName ? releaseInfo.apkName : EXPECTED_APK_NAME,
+            releaseInfo && releaseInfo.downloadUrl ? releaseInfo.downloadUrl : RELEASE_TAG_URL
+          );
           if (manual) {
             toggleMoreModal(false);
-            showToast('Dostępna nowa wersja w pamięci podręcznej — kliknij Aktualizuj teraz');
+            showToast(`Dostępna nowa wersja v${TARGET_RELEASE_VERSION} — kliknij Aktualizuj teraz`);
           }
         } else {
-          banner.classList.add('hidden');
+          if (banner) banner.classList.add('hidden');
           if (manual) {
             showToast(`Masz aktualną wersję (v${APP_VERSION})`);
           }
@@ -4454,7 +4509,44 @@
     }
 
     async function applyAppUpdate() {
-      showToast('Pobieranie nowej wersji...');
+      const targetVer = (availableUpdateInfo && availableUpdateInfo.version) || TARGET_RELEASE_VERSION;
+      const apkName = (availableUpdateInfo && availableUpdateInfo.apkName) || EXPECTED_APK_NAME;
+      const downloadUrl = (availableUpdateInfo && availableUpdateInfo.downloadUrl) || RELEASE_TAG_URL;
+      const resolvedFileName = apkName.includes('v1.4.6') ? apkName : EXPECTED_APK_NAME;
+
+      showToast(`Pobieranie APK v${targetVer}...`);
+      try {
+        const res = await fetch(`${downloadUrl}${downloadUrl.includes('?') ? '&' : '?'}t=${Date.now()}`, {
+          cache: 'no-store'
+        });
+        if (res && res.ok && downloadUrl.toLowerCase().endsWith('.apk')) {
+          const buf = await res.arrayBuffer();
+          if (window.AndroidFileHelper && typeof window.AndroidFileHelper.saveFile === 'function') {
+            const saved = await window.AndroidFileHelper.saveFile(
+              resolvedFileName,
+              buf,
+              'application/vnd.android.package-archive'
+            );
+            if (!(saved && saved.cancelled)) {
+              showToast(`Pobrano ${resolvedFileName} (v${targetVer})`);
+              return;
+            }
+          } else {
+            const blob = new Blob([buf], { type: 'application/vnd.android.package-archive' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = resolvedFileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Pobrano ${resolvedFileName} (v${targetVer})`);
+            return;
+          }
+        }
+      } catch (e) {}
+
       try {
         if ('caches' in window) {
           const keys = await caches.keys();
@@ -4470,8 +4562,12 @@
           }
         }
       } catch (e) {}
-      const baseUrl = REMOTE_APP_URL.split('?')[0];
-      window.location.replace(`${baseUrl}?reload=${Date.now()}`);
+      if (window.open) {
+        window.open(downloadUrl, '_blank');
+      } else {
+        const baseUrl = REMOTE_APP_URL.split('?')[0];
+        window.location.replace(`${baseUrl}?reload=${Date.now()}`);
+      }
     }
 
     // --- INIT & EVENT DELEGATION ---
