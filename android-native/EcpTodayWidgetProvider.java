@@ -36,8 +36,46 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
     public static final String KEY_PENDING_DIRTY = "pending_dirty";
     public static final String KEY_UPDATED_AT = "updated_at";
 
+    public static String getCurrentDateStr() {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+    }
+
+    public static String buildDefaultDayMeta(Date d) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(d);
+        String[] plDays = {"Ndz", "Pon", "Wt", "Sr", "Czw", "Pt", "Sob"};
+        int dow = cal.get(Calendar.DAY_OF_WEEK);
+        String dayName = plDays[Math.max(0, Math.min(6, dow - 1))];
+        boolean isWeekend = (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY);
+        return dayName + " • " + (isWeekend ? "Weekend" : "Roboczy");
+    }
+
+    public static void ensureCurrentDayRollover(Context context) {
+        if (context == null) return;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String todayStr = getCurrentDateStr();
+            String savedDate = prefs.getString(KEY_DATE, "");
+            if (!todayStr.equals(savedDate)) {
+                SharedPreferences.Editor ed = prefs.edit();
+                ed.putString(KEY_DATE, todayStr);
+                ed.putString(KEY_DAY_META, buildDefaultDayMeta(new Date()));
+                ed.putString(KEY_STATUS, "Praca");
+                ed.putString(KEY_IN_TIME, "");
+                ed.putString(KEY_OUT_TIME, "");
+                ed.putString(KEY_WORK_TIME, "0:00");
+                ed.putString(KEY_EARLY_START, "Nie");
+                ed.putBoolean(KEY_PENDING_DIRTY, false);
+                ed.putLong(KEY_UPDATED_AT, System.currentTimeMillis());
+                ed.apply();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        ensureCurrentDayRollover(context);
         for (int appWidgetId : appWidgetIds) {
             updateSingleWidget(context, appWidgetManager, appWidgetId);
         }
@@ -47,14 +85,21 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         if (context == null || intent == null) return;
-        if (ACTION_ADJUST.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (Intent.ACTION_DATE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+            ensureCurrentDayRollover(context);
+            refreshAllWidgets(context);
+            return;
+        }
+        if (ACTION_ADJUST.equals(action)) {
+            ensureCurrentDayRollover(context);
             String field = intent.getStringExtra(EXTRA_FIELD);
             int delta = intent.getIntExtra(EXTRA_DELTA, 0);
             handleInlineAdjustment(context, field, delta);
         }
     }
 
-    private static int parseTimeToMins(String hhmm) {
+    public static int parseTimeToMins(String hhmm) {
         if (hhmm == null) return -1;
         String trimmed = hhmm.trim();
         String[] parts = trimmed.split(":");
@@ -69,21 +114,21 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static String formatMinsToTime(int mins) {
+    public static String formatMinsToTime(int mins) {
         int clamped = Math.max(0, Math.min(23 * 60 + 59, mins));
         int h = clamped / 60;
         int m = clamped % 60;
         return String.format(Locale.US, "%02d:%02d", h, m);
     }
 
-    private static String formatDurationHHMM(int mins) {
+    public static String formatDurationHHMM(int mins) {
         int safe = Math.max(0, mins);
         int h = safe / 60;
         int m = safe % 60;
         return String.format(Locale.US, "%d:%02d", h, m);
     }
 
-    private static int applyRounding(int mins, boolean isEntry, boolean enabled, int step, String mode) {
+    public static int applyRounding(int mins, boolean isEntry, boolean enabled, int step, String mode) {
         if (!enabled || step <= 1) return mins;
         if ("nearest".equals(mode)) {
             return Math.round((float) mins / (float) step) * step;
@@ -93,28 +138,55 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
                 ? (int) Math.floor((double) mins / (double) step) * step
                 : (int) Math.ceil((double) mins / (double) step) * step;
         }
-        // 'strict': Wejście w górę (ceil), Wyjście w dół (floor)
         return isEntry
             ? (int) Math.ceil((double) mins / (double) step) * step
             : (int) Math.floor((double) mins / (double) step) * step;
     }
 
-    private static void handleInlineAdjustment(Context context, String field, int deltaMins) {
+    public static void recalculateAndSaveTimes(Context context, String newInTime, String newOutTime) {
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            String todayStr = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
-            String savedDate = prefs.getString(KEY_DATE, todayStr);
-            if (!todayStr.equals(savedDate)) {
-                savedDate = todayStr;
-            }
-
-            String inStr = prefs.getString(KEY_IN_TIME, "");
-            String outStr = prefs.getString(KEY_OUT_TIME, "");
+            String todayStr = getCurrentDateStr();
             int startHour = prefs.getInt(KEY_START_HOUR, 8);
             String earlyStart = prefs.getString(KEY_EARLY_START, "Nie");
             boolean roundEnabled = prefs.getBoolean(KEY_ROUND_ENABLED, true);
             int roundStep = prefs.getInt(KEY_ROUND_STEP, 5);
             String roundMode = prefs.getString(KEY_ROUND_MODE, "strict");
+
+            String cleanIn = (newInTime != null) ? newInTime.trim() : "";
+            String cleanOut = (newOutTime != null) ? newOutTime.trim() : "";
+
+            int fMins = parseTimeToMins(cleanIn);
+            int gMins = parseTimeToMins(cleanOut);
+            int workMins = 0;
+            if (fMins >= 0 && gMins >= 0) {
+                int schedStartMins = startHour * 60;
+                int hMins = "Tak".equals(earlyStart) ? fMins : Math.max(fMins, schedStartMins);
+                int iMins = applyRounding(hMins, true, roundEnabled, roundStep, roundMode);
+                int jMins = applyRounding(gMins, false, roundEnabled, roundStep, roundMode);
+                workMins = Math.max(0, jMins - iMins);
+            }
+
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.putString(KEY_DATE, todayStr);
+            ed.putString(KEY_IN_TIME, cleanIn);
+            ed.putString(KEY_OUT_TIME, cleanOut);
+            ed.putString(KEY_WORK_TIME, formatDurationHHMM(workMins));
+            ed.putBoolean(KEY_PENDING_DIRTY, true);
+            ed.putLong(KEY_UPDATED_AT, System.currentTimeMillis());
+            ed.apply();
+
+            refreshAllWidgets(context);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void handleInlineAdjustment(Context context, String field, int deltaMins) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            int startHour = prefs.getInt(KEY_START_HOUR, 8);
+            String inStr = prefs.getString(KEY_IN_TIME, "");
+            String outStr = prefs.getString(KEY_OUT_TIME, "");
 
             Calendar cal = Calendar.getInstance();
             int nowMins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
@@ -139,28 +211,7 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
                 outStr = formatMinsToTime(base + deltaMins);
             }
 
-            int fMins = parseTimeToMins(inStr);
-            int gMins = parseTimeToMins(outStr);
-            int workMins = 0;
-            if (fMins >= 0 && gMins >= 0) {
-                int schedStartMins = startHour * 60;
-                int hMins = "Tak".equals(earlyStart) ? fMins : Math.max(fMins, schedStartMins);
-                int iMins = applyRounding(hMins, true, roundEnabled, roundStep, roundMode);
-                int jMins = applyRounding(gMins, false, roundEnabled, roundStep, roundMode);
-                workMins = Math.max(0, jMins - iMins);
-            }
-
-            long ts = System.currentTimeMillis();
-            SharedPreferences.Editor ed = prefs.edit();
-            ed.putString(KEY_DATE, savedDate);
-            ed.putString(KEY_IN_TIME, inStr);
-            ed.putString(KEY_OUT_TIME, outStr);
-            ed.putString(KEY_WORK_TIME, formatDurationHHMM(workMins));
-            ed.putBoolean(KEY_PENDING_DIRTY, true);
-            ed.putLong(KEY_UPDATED_AT, ts);
-            ed.apply();
-
-            refreshAllWidgets(context);
+            recalculateAndSaveTimes(context, inStr, outStr);
         } catch (Exception ignored) {
         }
     }
@@ -194,16 +245,29 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
         return PendingIntent.getBroadcast(context, requestCode, intent, flags);
     }
 
+    private static PendingIntent makeManualEditPendingIntent(Context context, int requestCode, String targetField) {
+        Intent intent = new Intent(context, WidgetTimeEditActivity.class);
+        intent.putExtra("target_field", targetField);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, flags);
+    }
+
     public static void updateSingleWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         if (context == null || appWidgetManager == null) return;
         try {
+            ensureCurrentDayRollover(context);
             int layoutId = context.getResources().getIdentifier("ecp_today_widget", "layout", context.getPackageName());
             if (layoutId == 0) return;
 
             RemoteViews views = new RemoteViews(context.getPackageName(), layoutId);
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
 
-            String todayDefault = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+            String todayDefault = getCurrentDateStr();
             String dateStr = prefs.getString(KEY_DATE, todayDefault);
             String dayMeta = prefs.getString(KEY_DAY_META, "");
             String statusStr = prefs.getString(KEY_STATUS, "Praca");
@@ -230,6 +294,9 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             if (idStatus != 0) views.setTextViewText(idStatus, statusStr);
             if (idInVal != 0) views.setTextViewText(idInVal, (inTime == null || inTime.isEmpty()) ? "--:--" : inTime);
             if (idOutVal != 0) views.setTextViewText(idOutVal, (outTime == null || outTime.isEmpty()) ? "--:--" : outTime);
+
+            if (idInVal != 0) views.setOnClickPendingIntent(idInVal, makeManualEditPendingIntent(context, appWidgetId * 10 + 6, "in"));
+            if (idOutVal != 0) views.setOnClickPendingIntent(idOutVal, makeManualEditPendingIntent(context, appWidgetId * 10 + 7, "out"));
 
             if (idInMinus != 0) views.setOnClickPendingIntent(idInMinus, makeAdjustPendingIntent(context, appWidgetId * 10 + 1, "in", -5));
             if (idInPlus != 0) views.setOnClickPendingIntent(idInPlus, makeAdjustPendingIntent(context, appWidgetId * 10 + 2, "in", 5));
