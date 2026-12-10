@@ -97,7 +97,7 @@ jobs:
           fi
           GRADLE_FILE="android/app/build.gradle"
           if [ -f "$GRADLE_FILE" ]; then
-            RUN_NUM="${{ github.run_number }}" printf "%s" "aW1wb3J0IHBhdGhsaWIsIG9zLCByZQoKcCA9IHBhdGhsaWIuUGF0aCgiYW5kcm9pZC9hcHAvYnVpbGQuZ3JhZGxlIikKdCA9IHAucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOCIpCnRyeToKICAgIG4gPSBpbnQob3MuZW52aXJvbi5nZXQoIlJVTl9OVU0iKSBvciAiMSIpCmV4Y2VwdCBWYWx1ZUVycm9yOgogICAgbiA9IDEKdCA9IHJlLnN1YihyInZlcnNpb25Db2RlXHMrXGQrIiwgZiJ2ZXJzaW9uQ29kZSB7MTAwMCArIG59IiwgdCwgY291bnQ9MSkKcC53cml0ZV90ZXh0KHQsIGVuY29kaW5nPSJ1dGYtOCIpCg==" | base64 -d | python3 -
+            RUN_NUM="${{ github.run_number }}" printf "%s" "aW1wb3J0IGpzb24sIHBhdGhsaWIsIG9zLCByZQoKcGtnX3ZlciA9ICIxLjQuOCIKcGtnX3BhdGggPSBwYXRobGliLlBhdGgoInBhY2thZ2UuanNvbiIpCmlmIHBrZ19wYXRoLmV4aXN0cygpOgogICAgdHJ5OgogICAgICAgIHBrZ19kYXRhID0ganNvbi5sb2Fkcyhwa2dfcGF0aC5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikpCiAgICAgICAgaWYgcGtnX2RhdGEuZ2V0KCJ2ZXJzaW9uIik6CiAgICAgICAgICAgIHBrZ192ZXIgPSBzdHIocGtnX2RhdGFbInZlcnNpb24iXSkuc3RyaXAoKQogICAgZXhjZXB0IEV4Y2VwdGlvbjoKICAgICAgICBwYXNzCgpwID0gcGF0aGxpYi5QYXRoKCJhbmRyb2lkL2FwcC9idWlsZC5ncmFkbGUiKQp0ID0gcC5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikKdHJ5OgogICAgbiA9IGludChvcy5lbnZpcm9uLmdldCgiUlVOX05VTSIpIG9yICIxIikKZXhjZXB0IFZhbHVlRXJyb3I6CiAgICBuID0gMQp0ID0gcmUuc3ViKHIidmVyc2lvbkNvZGVccytcZCsiLCBmInZlcnNpb25Db2RlIHsxMDAwICsgbn0iLCB0LCBjb3VudD0xKQp0ID0gcmUuc3ViKHIndmVyc2lvbk5hbWVccysiW14iXSsiJywgZid2ZXJzaW9uTmFtZSAie3BrZ192ZXJ9IicsIHQsIGNvdW50PTEpCnAud3JpdGVfdGV4dCh0LCBlbmNvZGluZz0idXRmLTgiKQo=" | base64 -d | python3 -
           fi
 
       - name: Odtworz klucz podpisu (jesli skonfigurowano Secrets)
