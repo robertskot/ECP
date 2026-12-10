@@ -278,20 +278,10 @@ public class NativeFileSAFPlugin extends Plugin {
             if (activity != null) {
                 activity.runOnUiThread(() -> {
                     try {
-                        activity.moveTaskToBack(true);
-                    } catch (Exception ignored) {}
-                    try {
                         activity.finishAffinity();
                     } catch (Exception ignored) {
-                        try {
-                            activity.finish();
-                        } catch (Exception ignored2) {}
+                        activity.finish();
                     }
-                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                        try {
-                            android.os.Process.killProcess(android.os.Process.myPid());
-                        } catch (Exception ignored) {}
-                    }, 200);
                 });
             }
         } catch (Throwable e) {
@@ -397,65 +387,6 @@ public class NativeFileSAFPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Widget update error: " + e.getMessage());
-        }
-    }
-
-    @PluginMethod
-    public void installApk(PluginCall call) {
-        try {
-            String fileName = call.getString("fileName", "EwidencjaCzasuPracy-update.apk");
-            String b64 = call.getString("base64");
-            if (b64 == null || b64.isEmpty()) {
-                call.reject("Brak danych pliku APK");
-                return;
-            }
-
-            Context ctx = getContext();
-            Activity activity = getActivity();
-            if (ctx == null || activity == null) {
-                call.reject("Brak kontekstu aktywnosci");
-                return;
-            }
-
-            String safeName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
-            if (!safeName.toLowerCase().endsWith(".apk")) {
-                safeName = safeName + ".apk";
-            }
-
-            File updatesDir = new File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "updates");
-            if (!updatesDir.exists() && !updatesDir.mkdirs()) {
-                updatesDir = new File(ctx.getCacheDir(), "updates");
-                if (!updatesDir.exists()) {
-                    updatesDir.mkdirs();
-                }
-            }
-
-            File apkFile = new File(updatesDir, safeName);
-            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-            try (FileOutputStream fos = new FileOutputStream(apkFile)) {
-                fos.write(bytes);
-                fos.flush();
-            }
-
-            Uri apkUri = androidx.core.content.FileProvider.getUriForFile(
-                ctx,
-                ctx.getPackageName() + ".fileprovider",
-                apkFile
-            );
-
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-            activity.startActivity(intent);
-
-            JSObject ret = new JSObject();
-            ret.put("started", true);
-            ret.put("fileName", safeName);
-            call.resolve(ret);
-        } catch (Throwable e) {
-            call.reject("Blad uruchamiania instalatora APK: " + e.getMessage());
         }
     }
 }
