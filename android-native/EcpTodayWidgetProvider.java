@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.Toast;
 
@@ -377,6 +378,11 @@ public class EcpTodayWidgetProvider extends AppWidgetProvider {
             if (idStatus != 0) views.setTextViewText(idStatus, statusStr);
             if (idInVal != 0) views.setTextViewText(idInVal, (inTime == null || inTime.isEmpty()) ? "--:--" : inTime);
             if (idOutVal != 0) views.setTextViewText(idOutVal, (outTime == null || outTime.isEmpty()) ? "--:--" : outTime);
+
+            boolean hasBothTimes = (parseTimeToMins(inTime) >= 0) && (parseTimeToMins(outTime) >= 0);
+            if (idBtnSave != 0) {
+                views.setViewVisibility(idBtnSave, hasBothTimes ? View.VISIBLE : View.GONE);
+            }
 
             if (idInVal != 0) views.setOnClickPendingIntent(idInVal, makeClockEditPendingIntent(context, appWidgetId * 10 + 6, "in"));
             if (idOutVal != 0) views.setOnClickPendingIntent(idOutVal, makeClockEditPendingIntent(context, appWidgetId * 10 + 7, "out"));

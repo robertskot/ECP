@@ -4,8 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="12dp"
-    android:background="#FFFFFF">
+    android:padding="14dp"
+    android:background="#F8FAFC">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,8 +18,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="---"
-            android:textColor="#1F1F1F"
-            android:textSize="14sp"
+            android:textColor="#0F172A"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
@@ -27,40 +27,45 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginLeft="6dp"
+            android:layout_marginLeft="8dp"
             android:text=""
-            android:textColor="#444746"
-            android:textSize="11sp" />
+            android:textColor="#475569"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/widget_work_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:background="#E8F0FE"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:background="#DBEAFE"
             android:text="0:00"
-            android:textColor="#041E49"
+            android:textColor="#1E3A8A"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_status"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
+        android:paddingLeft="8dp"
+        android:paddingRight="8dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:background="#E2E8F0"
         android:text="Praca"
-        android:textColor="#041E49"
-        android:textSize="12sp"
+        android:textColor="#1E293B"
+        android:textSize="11sp"
         android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="10dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -68,72 +73,73 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Wej:"
-            android:textColor="#444746"
-            android:textSize="12sp" />
+            android:textColor="#475569"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_in_val"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginLeft="4dp"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:layout_height="32dp"
+            android:layout_marginLeft="5dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
             android:gravity="center"
-            android:background="#F1F5F9"
+            android:background="#FFFFFF"
             android:text="--:--"
-            android:textColor="#1F1F1F"
-            android:textSize="12sp"
+            android:textColor="#0F172A"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="8dp"
+            android:layout_marginLeft="10dp"
             android:text="Wyj:"
-            android:textColor="#444746"
-            android:textSize="12sp" />
+            android:textColor="#475569"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_out_val"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginLeft="4dp"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:layout_height="32dp"
+            android:layout_marginLeft="5dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
             android:gravity="center"
-            android:background="#F1F5F9"
+            android:background="#FFFFFF"
             android:text="--:--"
-            android:textColor="#1F1F1F"
-            android:textSize="12sp"
+            android:textColor="#0F172A"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_time_now"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginLeft="6dp"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:layout_height="32dp"
+            android:layout_marginLeft="8dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
             android:gravity="center"
-            android:background="#E8F0FE"
+            android:background="#E0E7FF"
             android:text="Teraz"
-            android:textColor="#0B57D0"
-            android:textSize="11sp"
+            android:textColor="#1D4ED8"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btn_save_widget"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginLeft="6dp"
-            android:paddingLeft="8dp"
-            android:paddingRight="8dp"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:layout_marginLeft="8dp"
             android:gravity="center"
-            android:background="#0B57D0"
-            android:text="Zapisz"
+            android:background="#16A34A"
+            android:text="✓"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
 </LinearLayout>
