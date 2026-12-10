@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.7" />
+  <meta name="app-version" content="1.4.8" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -704,7 +704,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.7</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.8</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -4226,32 +4226,47 @@
 
     async function exitApplication() {
       toggleMoreModal(false);
-      if (appState.dirty) {
+      try {
         saveStateToLocalStorage();
-        if (appState.autoSave && (activeFileHandle || activeNativeUri)) {
-          try {
-            await overwriteOrSaveExcel(true);
-          } catch (e) {}
-        }
-      }
-      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+      } catch (e) {}
+
+      if (appState.dirty && appState.autoSave && activeFileHandle && activeFileHandle.nativeUri && window.AndroidFileHelper && typeof window.AndroidFileHelper.overwriteNativeUri === 'function') {
         try {
-          const closed = await window.AndroidFileHelper.exitApp();
-          if (closed) return;
+          const outBuf = buildUpdatedWorkbookBuffer();
+          await Promise.race([
+            window.AndroidFileHelper.overwriteNativeUri(activeFileHandle.nativeUri, outBuf),
+            new Promise((resolve) => setTimeout(resolve, 1200))
+          ]);
+          appState.dirty = false;
+          saveStateToLocalStorage();
         } catch (e) {}
       }
+
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          await window.AndroidFileHelper.exitApp();
+        } catch (e) {}
+      }
+
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.exitApp === 'function') {
+          await window.Capacitor.Plugins.App.exitApp();
+        }
+      } catch (e) {}
+
       try { window.close(); } catch (e) {}
       try { window.open('', '_self').close(); } catch (e) {}
+
       setTimeout(() => {
         document.body.innerHTML = `
           <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:sans-serif;background:#F6F8FC;color:#1F1F1F;">
             <div style="width:52px;height:52px;border-radius:16px;background:#0B57D0;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;margin-bottom:14px;">ECP</div>
             <h2 style="margin:0 0 8px 0;font-size:18px;font-weight:700;">Aplikacja została zamknięta</h2>
-            <p style="margin:0 0 18px 0;font-size:13px;color:#444746;max-width:340px;">Dane zostały zapisane. Jeśli karta lub okno PWA nie zamknęło się automatycznie, możesz zamknąć je w przeglądarce lub menedżerze zadań.</p>
-            <button onclick="window.location.reload()" style="padding:10px 18px;border-radius:12px;border:none;background:#0B57D0;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Uruchom ponownie</button>
+            <p style="margin:0 0 18px 0;font-size:13px;color:#444746;max-width:340px;">Dane zostały zapisane. Jeśli okno aplikacji nie zamknęło się automatycznie, możesz zamknąć je w menedżerze zadań.</p>
+            <button onclick="window.location.reload()" style="padding:10px 18px;border-radius:12px;border:none;background:#0B57D0;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Otwórz ponownie</button>
           </div>
         `;
-      }, 120);
+      }, 350);
     }
 
     // --- EMPLOYEE NAME HELPERS FOR FILENAMES & REPORTS ---
@@ -4353,13 +4368,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.4.7) ---
-    const APP_VERSION = '1.4.7';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.4.8) ---
+    const APP_VERSION = '1.4.8';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.4.7';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.4.7.apk';
+    const TARGET_RELEASE_VERSION = '1.4.8';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.4.8.apk';
     let availableUpdateInfo = {
       version: TARGET_RELEASE_VERSION,
       apkName: EXPECTED_APK_NAME,
