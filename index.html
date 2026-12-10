@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.36" />
+  <meta name="app-version" content="1.4.37" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -704,7 +704,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.36</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.37</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -4045,6 +4045,42 @@
         let _applyingWidgetEdit = false;
     let _lastWidgetDayStr = '';
 
+    function applyQueuedWidgetEditsToState(queuedJsonStr, fallbackSingleEdit, todayStr) {
+      let changedAny = false;
+      try {
+        let queue = [];
+        if (queuedJsonStr) {
+          const parsed = JSON.parse(queuedJsonStr);
+          if (Array.isArray(parsed)) queue = parsed;
+        }
+        if (fallbackSingleEdit && fallbackSingleEdit.pendingDate) {
+          const exists = queue.some((q) => q && q.dateStr === fallbackSingleEdit.pendingDate);
+          if (!exists) {
+            queue.push({
+              dateStr: fallbackSingleEdit.pendingDate,
+              inTime: fallbackSingleEdit.pendingInTime || '',
+              outTime: fallbackSingleEdit.pendingOutTime || ''
+            });
+          }
+        }
+        for (const item of queue) {
+          if (!item || !item.dateStr) continue;
+          const parts = String(item.dateStr).split('-');
+          if (parts.length !== 3) continue;
+          const mIdx = parseInt(parts[1], 10) - 1;
+          const mName = MONTHS_PL[mIdx];
+          if (!mName || !appState || !appState.months || !Array.isArray(appState.months[mName])) continue;
+          const row = appState.months[mName].find((r) => r && r.dateStr === item.dateStr);
+          if (row) {
+            row.inTime = item.inTime || '';
+            row.outTime = item.outTime || '';
+            changedAny = true;
+          }
+        }
+      } catch (e) {}
+      return changedAny;
+    }
+
     function syncTodayWidgetSnapshot() {
       if (_applyingWidgetEdit) return;
       try {
@@ -4070,49 +4106,45 @@
         const sched = getWorkScheduleCfg();
         const roundCfg = getRoundingCfg();
 
-        if (!row) {
-          plugin.updateTodayWidgetData({
-            date: todayStr,
-            dayMeta: `${mName} ${y}`,
-            status: '—',
-            inTime: '',
-            outTime: '',
-            workTime: '0:00',
-            earlyStart: 'Nie',
-            workStartHour: sched.startHour,
-            roundEnabled: !!roundCfg.enabled,
-            roundStep: Number(roundCfg.step || 5),
-            roundMode: roundCfg.mode || 'strict'
-          }).then(() => {
-            if (dayChanged && typeof renderAll === 'function') renderAll();
-          }).catch(() => {});
-          return;
-        }
-
-        const metrics = calcDayMetrics(row);
-        plugin.updateTodayWidgetData({
+        const payload = row ? {
           date: row.dateStr,
           dayMeta: `${row.dayName || ''} • ${row.dayType || ''}`,
           status: row.status || '—',
           inTime: row.inTime || '',
           outTime: row.outTime || '',
-          workTime: minsToHHMM(metrics.workMins),
+          workTime: minsToHHMM(calcDayMetrics(row).workMins),
           earlyStart: row.earlyStart || 'Nie',
           workStartHour: sched.startHour,
           roundEnabled: !!roundCfg.enabled,
           roundStep: Number(roundCfg.step || 5),
           roundMode: roundCfg.mode || 'strict'
-        }).then((res) => {
-          if (res && res.hasPendingEdit && res.pendingDate === todayStr) {
+        } : {
+          date: todayStr,
+          dayMeta: `${mName} ${y}`,
+          status: '—',
+          inTime: '',
+          outTime: '',
+          workTime: '0:00',
+          earlyStart: 'Nie',
+          workStartHour: sched.startHour,
+          roundEnabled: !!roundCfg.enabled,
+          roundStep: Number(roundCfg.step || 5),
+          roundMode: roundCfg.mode || 'strict'
+        };
+
+        plugin.updateTodayWidgetData(payload).then((res) => {
+          const hadPending = Boolean(res && (res.hasPendingEdit || (res.queuedEditsJson && res.queuedEditsJson !== '[]')));
+          if (hadPending) {
             _applyingWidgetEdit = true;
             try {
-              row.inTime = res.pendingInTime || '';
-              row.outTime = res.pendingOutTime || '';
-              appState.dirty = true;
-              saveStateToLocalStorage();
-              renderAll();
-              if (activeFileHandle && activeFileHandle.nativeUri && typeof overwriteOrSaveExcel === 'function') {
-                Promise.resolve(overwriteOrSaveExcel(true)).catch(() => {});
+              const applied = applyQueuedWidgetEditsToState(res.queuedEditsJson, res.hasPendingEdit ? res : null, todayStr);
+              if (applied) {
+                appState.dirty = true;
+                saveStateToLocalStorage();
+                renderAll();
+                if (activeFileHandle && activeFileHandle.nativeUri && typeof overwriteOrSaveExcel === 'function') {
+                  Promise.resolve(overwriteOrSaveExcel(true)).catch(() => {});
+                }
               }
             } finally {
               _applyingWidgetEdit = false;
@@ -4322,7 +4354,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.36';
+    const APP_VERSION = '1.4.37';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
