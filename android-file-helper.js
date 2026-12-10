@@ -197,18 +197,4 @@ window.AndroidFileHelper = {
     }
     return false;
   }
-
-  /**
-   * Uruchamia natywny instalator pakietu APK w Androidzie przez FileProvider.
-   */
-  async installApk(fileName, data) {
-    if (!this.isNative()) return false;
-    const saf = this.getSafPlugin();
-    if (!saf || typeof saf.installApk !== 'function') {
-      return false;
-    }
-    const base64 = this.toCleanBase64(data);
-    const res = await saf.installApk({ fileName, base64 });
-    return Boolean(res && res.started);
-  },
 };
