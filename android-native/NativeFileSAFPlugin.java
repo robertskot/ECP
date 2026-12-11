@@ -29,7 +29,7 @@ import java.io.OutputStream;
 @CapacitorPlugin(name = "NativeFileSAF")
 public class NativeFileSAFPlugin extends Plugin {
 
-    private File pendingTempFile = null;
+    private byte[] pendingDocumentBytes = null;
 
     @PluginMethod
     public void openDocument(PluginCall call) {
@@ -171,17 +171,7 @@ public class NativeFileSAFPlugin extends Plugin {
                 return;
             }
 
-            if (this.pendingTempFile != null && this.pendingTempFile.exists()) {
-                this.pendingTempFile.delete();
-            }
-
-            File tempFile = File.createTempFile("saf_export_", ".tmp", getContext().getCacheDir());
-            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-            try (FileOutputStream fos = new FileOutputStream(tempFile)) {
-                fos.write(bytes);
-                fos.flush();
-            }
-            this.pendingTempFile = tempFile;
+            this.pendingDocumentBytes = Base64.decode(b64, Base64.DEFAULT);
 
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -195,18 +185,15 @@ public class NativeFileSAFPlugin extends Plugin {
 
             startActivityForResult(call, intent, "handleCreateResult");
         } catch (Throwable e) {
-            if (this.pendingTempFile != null && this.pendingTempFile.exists()) {
-                this.pendingTempFile.delete();
-                this.pendingTempFile = null;
-            }
+            this.pendingDocumentBytes = null;
             call.reject("Blad przygotowania pliku do zapisu: " + e.getMessage());
         }
     }
 
     @ActivityCallback
     private void handleCreateResult(PluginCall call, ActivityResult result) {
-        File tempFile = this.pendingTempFile;
-        this.pendingTempFile = null;
+        byte[] fileBytes = this.pendingDocumentBytes;
+        this.pendingDocumentBytes = null;
 
         try {
             if (call == null) return;
@@ -226,8 +213,8 @@ public class NativeFileSAFPlugin extends Plugin {
                 return;
             }
 
-            if (tempFile == null || !tempFile.exists()) {
-                call.reject("Brak tymczasowego pliku z danymi do zapisu");
+            if (fileBytes == null || fileBytes.length == 0) {
+                call.reject("Brak danych pliku do zapisu");
                 return;
             }
 
@@ -238,17 +225,12 @@ public class NativeFileSAFPlugin extends Plugin {
                 );
             } catch (Exception ignored) {}
 
-            try (InputStream is = new FileInputStream(tempFile);
-                 OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+            try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (os == null) {
                     call.reject("Nie mozna zapisac w wybranej lokalizacji");
                     return;
                 }
-                byte[] buf = new byte[16384];
-                int nRead;
-                while ((nRead = is.read(buf)) != -1) {
-                    os.write(buf, 0, nRead);
-                }
+                os.write(fileBytes);
                 os.flush();
             }
 
@@ -260,10 +242,6 @@ public class NativeFileSAFPlugin extends Plugin {
         } catch (Throwable e) {
             if (call != null) {
                 call.reject("Blad zapisu pliku: " + e.getMessage());
-            }
-        } finally {
-            if (tempFile != null && tempFile.exists()) {
-                tempFile.delete();
             }
         }
     }
