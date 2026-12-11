@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.5.5" />
+  <meta name="app-version" content="1.5.6" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -710,7 +710,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.5</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.6</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -1891,6 +1891,9 @@
         `;
       }).join('');
 
+      const sumOutText = (summary.sumBusinessOutingMins > 0 || summary.sumPrivateOutingMins > 0)
+        ? `Służb.: ${minsToHHMM(summary.sumBusinessOutingMins)} | Pryw.: ${minsToHHMM(summary.sumPrivateOutingMins)}`
+        : '';
       const sumRow = `
         <tr class="bg-[#EDF2FA] font-bold text-[#041E49]">
           <td class="sticky-col-1">SUMA</td>
@@ -1900,6 +1903,7 @@
           <td class="text-right text-rose-700">${minsToHHMM(summary.sumColL)}</td>
           <td class="text-right">${minsToHHMM(summary.sumColM)}</td>
           <td class="text-right">${minsToHHMM(summary.sumAfter16Mins)}</td>
+          <td class="text-xs">${sumOutText}</td>
           <td></td>
         </tr>
       `;
@@ -2394,7 +2398,36 @@
             if (!notes) notes = 'Wigilia Bożego Narodzenia';
           }
 
-          const parsedOuting = parseOutingFromNotes(notes);
+          const rawOutingType = ws[`P${rIdx}`]?.v != null ? String(ws[`P${rIdx}`].v).trim() : '';
+          const rawOutingOut = excelSerialToTimeStr(ws[`Q${rIdx}`]?.v);
+          const rawOutingIn = excelSerialToTimeStr(ws[`R${rIdx}`]?.v);
+
+          let finalOutingType = 'Nie';
+          let finalOutingOut = '';
+          let finalOutingIn = '';
+          let finalCleanNotes = notes.trim();
+
+          if (rawOutingType && rawOutingType !== 'Nie' && rawOutingType !== '-') {
+            finalOutingType = rawOutingType.toLowerCase().includes('służb') || rawOutingType.toLowerCase().includes('sluzb')
+              ? 'Wyjście służbowe'
+              : 'Wyjście prywatne';
+            finalOutingOut = rawOutingOut;
+            finalOutingIn = rawOutingIn;
+            // Also strip legacy outing text from notes if present
+            finalCleanNotes = parseOutingFromNotes(notes).cleanNotes;
+          } else if (rawOutingOut || rawOutingIn) {
+            finalOutingType = 'Wyjście prywatne';
+            finalOutingOut = rawOutingOut;
+            finalOutingIn = rawOutingIn;
+            finalCleanNotes = parseOutingFromNotes(notes).cleanNotes;
+          } else {
+            const parsedOuting = parseOutingFromNotes(notes);
+            finalOutingType = parsedOuting.outingType;
+            finalOutingOut = parsedOuting.outingOutTime;
+            finalOutingIn = parsedOuting.outingInTime;
+            finalCleanNotes = parsedOuting.cleanNotes;
+          }
+
           rows.push({
             dateStr,
             dayName,
@@ -2403,10 +2436,10 @@
             earlyStart,
             inTime,
             outTime,
-            outingType: parsedOuting.outingType,
-            outingOutTime: parsedOuting.outingOutTime,
-            outingInTime: parsedOuting.outingInTime,
-            notes: parsedOuting.cleanNotes
+            outingType: finalOutingType,
+            outingOutTime: finalOutingOut,
+            outingInTime: finalOutingIn,
+            notes: finalCleanNotes
           });
         }
         newMonths[mName] = rows;
@@ -2521,7 +2554,7 @@
 
     function applyMonthSheetVisualFormatting(ws, rows, sched) {
       if (!ws) return;
-      const maxCol = 14; // A (0) .. O (14)
+      const maxCol = 18; // A (0) .. S (18)
       ws['!cols'] = [
         { wch: 13 }, // A: Data
         { wch: 8 },  // B: Dzień
@@ -2537,7 +2570,11 @@
         { wch: 18 }, // L: Do odrobienia
         { wch: 22 }, // M: Weekend / Nadg.
         { wch: 34 }, // N: Uwagi
-        { wch: 18 }  // O: Czas po 16:00
+        { wch: 18 }, // O: Czas po 16:00
+        { wch: 22 }, // P: Rodzaj wyjścia
+        { wch: 15 }, // Q: Godz. wyjścia
+        { wch: 15 }, // R: Godz. powrotu
+        { wch: 18 }  // S: Czas wyjścia [hh:mm]
       ];
 
       if (!ws['!rows']) ws['!rows'] = [];
@@ -2603,6 +2640,16 @@
           if ((c === 12 && m.overtimeOrWeekendMins > 0) || (c === 14 && m.after16Mins > 0)) {
             fontColor = '0B57D0';
             isBold = true;
+          }
+          if ((c >= 15 && c <= 18) && m.outingType && m.outingType !== 'Nie') {
+            if (m.outingType === 'Wyjście służbowe') {
+              cellFill = 'EFF6FF';
+              fontColor = '0B57D0';
+            } else {
+              cellFill = 'FEE2E2';
+              fontColor = 'DC2626';
+            }
+            if (c === 15 || c === 18) isBold = true;
           }
 
           styleExcelCell(ws, addr, {
@@ -2839,7 +2886,20 @@
         if (ws['H4']) ws['H4'].v = `Start po reg. ${sched.startStr}`;
         if (ws['I4']) ws['I4'].v = colLabels.inLabel;
         if (ws['J4']) ws['J4'].v = colLabels.outLabel;
-        if (ws['O4']) ws['O4'].v = `Czas po ${sched.endStr} [hh:mm]`;
+        ws['O4'] = { t: 's', v: `Czas po ${sched.endStr} [hh:mm]` };
+        ws['P4'] = { t: 's', v: 'Rodzaj wyjścia' };
+        ws['Q4'] = { t: 's', v: 'Godz. wyjścia' };
+        ws['R4'] = { t: 's', v: 'Godz. powrotu' };
+        ws['S4'] = { t: 's', v: 'Czas wyjścia [hh:mm]' };
+
+        if (ws['!ref']) {
+          const rng = XLSX.utils.decode_range(ws['!ref']);
+          if (rng.e.c < 18) {
+            rng.e.c = 18;
+            ws['!ref'] = XLSX.utils.encode_range(rng);
+          }
+        }
+
         if (empLabel && ws['A2']) {
           const curA2 = String(ws['A2'].v || '');
           if (!curA2.includes(empLabel)) {
@@ -2868,26 +2928,62 @@
             delete ws[`G${rIdx}`];
           }
 
-          // Update H, I, J, K, L, M, O formulas so Excel matches schedule, rounding & private outings
-          const dayM = calcDayMetrics(r);
-          const privMins = dayM.privateOutingMins || 0;
-          const privSubtractExpr = privMins > 0 ? `-TIME(${Math.floor(privMins / 60)},${privMins % 60},0)` : '';
+          // Outing columns P (type), Q (out time), R (in time), S (duration formula)
+          const oType = r.outingType && r.outingType !== 'Nie' ? r.outingType : 'Nie';
+          ws[`P${rIdx}`] = { t: 's', v: oType };
+
+          const qFrac = oType !== 'Nie' ? timeStrToExcelFraction(r.outingOutTime) : null;
+          if (qFrac !== null) {
+            ws[`Q${rIdx}`] = { t: 'n', v: qFrac, z: 'hh:mm' };
+          } else {
+            delete ws[`Q${rIdx}`];
+          }
+
+          const rFrac = oType !== 'Nie' ? timeStrToExcelFraction(r.outingInTime) : null;
+          if (rFrac !== null) {
+            ws[`R${rIdx}`] = { t: 'n', v: rFrac, z: 'hh:mm' };
+          } else {
+            delete ws[`R${rIdx}`];
+          }
+
+          ws[`S${rIdx}`] = {
+            t: 'n',
+            f: `IF(OR(P${rIdx}="",P${rIdx}="Nie",Q${rIdx}="",R${rIdx}=""),0,MAX(0,ROUND((R${rIdx}-Q${rIdx})*1440,0)/1440))`,
+            z: 'hh:mm'
+          };
+
+          // Update H, I, J, K, L, M, O formulas dynamically using S (deducting S only when P="Wyjście prywatne")
           ws[`H${rIdx}`] = { t: 'n', f: `IF(OR(F${rIdx}="",G${rIdx}=""),"",IF(E${rIdx}="Tak",F${rIdx},MAX(F${rIdx},TIME(${sched.startHour},0,0))))`, z: 'hh:mm' };
           const { fIn, fOut } = getExcelFormulasForRow(rIdx);
           ws[`I${rIdx}`] = { t: 'n', f: fIn, z: 'hh:mm' };
           ws[`J${rIdx}`] = { t: 'n', f: fOut, z: 'hh:mm' };
-          ws[`K${rIdx}`] = { t: 'n', f: `IF(OR(I${rIdx}="",J${rIdx}=""),0,MAX(0,ROUND(((J${rIdx}-I${rIdx})${privSubtractExpr})*1440,0)/1440))`, z: 'hh:mm' };
+          ws[`K${rIdx}`] = { t: 'n', f: `IF(OR(I${rIdx}="",J${rIdx}=""),0,MAX(0,ROUND(((J${rIdx}-I${rIdx})-IF(P${rIdx}="Wyjście prywatne",S${rIdx},0))*1440,0)/1440))`, z: 'hh:mm' };
           ws[`L${rIdx}`] = { t: 'n', f: `IF(AND(C${rIdx}="Roboczy",D${rIdx}="Praca"),MAX(0,TIME(${sched.dailyHours},0,0)-K${rIdx}),0)`, z: 'hh:mm' };
           ws[`M${rIdx}`] = { t: 'n', f: `IF(C${rIdx}="Roboczy",MAX(0,K${rIdx}-TIME(${sched.dailyHours},0,0)),K${rIdx})`, z: 'hh:mm' };
           ws[`O${rIdx}`] = { t: 'n', f: `IF(OR(I${rIdx}="",J${rIdx}=""),0,MAX(0,ROUND((J${rIdx}-MAX(I${rIdx},TIME(${sched.endHour},0,0)))*1440,0)/1440))`, z: 'hh:mm' };
 
-          const notesToSave = mergeOutingIntoNotes(r);
-          if (notesToSave !== '') {
-            ws[`N${rIdx}`] = { t: 's', v: notesToSave };
+          // Save clean notes in N without outing duplication
+          const cleanNotes = parseOutingFromNotes(r.notes || '').cleanNotes;
+          if (cleanNotes !== '') {
+            ws[`N${rIdx}`] = { t: 's', v: cleanNotes };
           } else {
             delete ws[`N${rIdx}`];
           }
         });
+
+        // Add or update SUMA row for column S if summary rows exist below day rows
+        const lastDataRow = 5 + rows.length - 1;
+        if (ws['!ref']) {
+          const rng = XLSX.utils.decode_range(ws['!ref']);
+          for (let r0 = lastDataRow; r0 <= rng.e.r; r0++) {
+            const firstVal = String(ws[XLSX.utils.encode_cell({ r: r0, c: 0 })]?.v || '').toUpperCase();
+            const secVal = String(ws[XLSX.utils.encode_cell({ r: r0, c: 2 })]?.v || '').toUpperCase();
+            if (firstVal.includes('SUMA') || secVal.includes('SUMA')) {
+              const sumRowNum = r0 + 1;
+              ws[`S${sumRowNum}`] = { t: 'n', f: `SUM(S5:S${lastDataRow})`, z: '[hh]:mm' };
+            }
+          }
+        }
 
         applyMonthSheetVisualFormatting(ws, rows, sched);
       });
@@ -2914,23 +3010,49 @@
           [`EWIDENCJA CZASU PRACY – ${mName.toUpperCase()} ${year} (GODZINY I MINUTY)`],
           [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Start od ${sched.startStr} (chyba że 'Zgłoszony wcześn. start' = Tak) • ${getRoundingShortSummary()} • Norma: ${sched.normStr}`],
           [],
-          ['Data', 'Dzień', 'Rodzaj dnia', 'Status dnia', 'Zgłoszony wcześn. start?', 'Wejście (wpisz)', 'Wyjście (wpisz)', `Start po reg. ${sched.startStr}`, colLabels.inLabel, colLabels.outLabel, 'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]', 'Weekend / Nadgodziny [hh:mm]', 'Uwagi', `Czas po ${sched.endStr} [hh:mm]`]
+          [
+            'Data', 'Dzień', 'Rodzaj dnia', 'Status dnia', 'Zgłoszony wcześn. start?',
+            'Wejście (wpisz)', 'Wyjście (wpisz)', `Start po reg. ${sched.startStr}`,
+            colLabels.inLabel, colLabels.outLabel, 'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]',
+            'Weekend / Nadgodziny [hh:mm]', 'Uwagi', `Czas po ${sched.endStr} [hh:mm]`,
+            'Rodzaj wyjścia', 'Godz. wyjścia', 'Godz. powrotu', 'Czas wyjścia [hh:mm]'
+          ]
         ];
         rows.forEach((r, idx) => {
           const rNum = 5 + idx;
           const { fIn, fOut } = getExcelFormulasForRow(rNum);
+          const oType = r.outingType && r.outingType !== 'Nie' ? r.outingType : 'Nie';
+          const qFrac = oType !== 'Nie' ? timeStrToExcelFraction(r.outingOutTime) : null;
+          const rFrac = oType !== 'Nie' ? timeStrToExcelFraction(r.outingInTime) : null;
+          const cleanNotes = parseOutingFromNotes(r.notes || '').cleanNotes;
+
           aoa.push([
             r.dateStr, r.dayName, r.dayType, r.status, r.earlyStart, null, null,
             { f: `IF(OR(F${rNum}="",G${rNum}=""),"",IF(E${rNum}="Tak",F${rNum},MAX(F${rNum},TIME(${sched.startHour},0,0))))` },
             { f: fIn },
             { f: fOut },
-            { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-I${rNum})*1440,0)/1440))` },
+            { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND(((J${rNum}-I${rNum})-IF(P${rNum}="Wyjście prywatne",S${rNum},0))*1440,0)/1440))` },
             { f: `IF(AND(C${rNum}="Roboczy",D${rNum}="Praca"),MAX(0,TIME(${sched.dailyHours},0,0)-K${rNum}),0)` },
             { f: `IF(C${rNum}="Roboczy",MAX(0,K${rNum}-TIME(${sched.dailyHours},0,0)),K${rNum})` },
-            mergeOutingIntoNotes(r),
-            { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-MAX(I${rNum},TIME(${sched.endHour},0,0)))*1440,0)/1440))` }
+            cleanNotes,
+            { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-MAX(I${rNum},TIME(${sched.endHour},0,0)))*1440,0)/1440))` },
+            oType,
+            qFrac !== null ? { t: 'n', v: qFrac, z: 'hh:mm' } : null,
+            rFrac !== null ? { t: 'n', v: rFrac, z: 'hh:mm' } : null,
+            { f: `IF(OR(P${rNum}="",P${rNum}="Nie",Q${rNum}="",R${rNum}=""),0,MAX(0,ROUND((R${rNum}-Q${rNum})*1440,0)/1440))` }
           ]);
         });
+        const lastDataRow = 5 + rows.length - 1;
+        aoa.push([
+          'SUMA', '', `SUMA ${mName.toUpperCase()} [GODZ. I MIN.]`, '', '', '', '', '', '', '',
+          { f: `SUM(K5:K${lastDataRow})` },
+          { f: `SUM(L5:L${lastDataRow})` },
+          { f: `SUM(M5:M${lastDataRow})` },
+          '',
+          { f: `SUM(O5:O${lastDataRow})` },
+          '', '', '',
+          { f: `SUM(S5:S${lastDataRow})` }
+        ]);
         const ws = XLSX.utils.aoa_to_sheet(aoa);
         applyMonthSheetVisualFormatting(ws, rows, sched);
         XLSX.utils.book_append_sheet(wb, ws, mName);
@@ -3369,11 +3491,15 @@
       wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
       wrapper.style.color = '#111827';
       wrapper.innerHTML = `
-        <h2 style="font-size:14.5px;margin:0 0 4px 0;color:#0B57D0;">WYKAZ DNI Z PRACĄ PRZED ${sched.startHour} / PO ${sched.endStr} ORAZ ZGŁOSZONYM WYJŚCIEM W CZASIE PRACY</h2>
-        <p style="font-size:11.5px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Okres: <strong>${mName} ${appState.year}</strong> • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+        <div style="background:#BAE6FD;border:1px solid #64748B;padding:8px 10px;margin-bottom:4px;">
+          <h2 style="font-size:14.5px;margin:0;color:#000000;font-weight:bold;">WYKAZ DNI Z PRACĄ PRZED ${sched.startHour} / PO ${sched.endStr} ORAZ ZGŁOSZONYM WYJŚCIEM W CZASIE PRACY</h2>
+        </div>
+        <div style="background:#F8FAFC;border:1px solid #64748B;padding:5px 10px;margin-bottom:10px;font-size:11px;color:#000000;">
+          ${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Okres: <strong>${mName} ${appState.year}</strong> • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;color:#000000;">
           <thead>
-            <tr style="background:#EDF2FA;color:#041E49;">
+            <tr style="background:#BAE6FD;color:#000000;font-weight:bold;">
               <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Lp.</th>
               <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Data</th>
               <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Dzień</th>
@@ -3696,10 +3822,12 @@
       const drawHeader = (posY) => {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.1);
-        doc.setFillColor(186, 230, 253);
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.25);
         doc.setTextColor(0, 0, 0);
         let hx = startX;
         for (let i = 0; i < headers.length; i++) {
+          doc.setFillColor(186, 230, 253);
           doc.rect(hx, posY, colW[i], 6, 'FD');
           doc.text(String(headers[i] || ''), hx + 1, posY + 4);
           hx += colW[i];
@@ -3901,27 +4029,33 @@
         return;
       }
 
-      const daysHtml = rows.map((r) => {
+      const daysHtml = rows.map((r, idx) => {
         const m = calcDayMetrics(r);
-        const bg = r.dayType === 'Święto' ? '#FFF1F2' : (r.dayType === 'Weekend' ? '#F8FAFC' : '#FFFFFF');
-        const outColor = m.outingType === 'Wyjście służbowe' ? '#0B57D0' : (m.outingType === 'Wyjście prywatne' ? '#DC2626' : '#111827');
+        const isHoliday = r.dayType === 'Święto' || r.dayType === 'Swieto';
+        const isWeekend = r.dayType === 'Weekend';
+        const rowBg = isHoliday ? '#FEE2E2' : (isWeekend ? '#F1F5F9' : (idx % 2 === 1 ? '#F8FAFC' : '#FFFFFF'));
+        const workBg = (!isHoliday && !isWeekend && m.workMins > 0) ? '#ECFDF5' : rowBg;
+        const makeUpBg = m.toMakeUpMins > 0 ? '#FEF3C7' : rowBg;
+        const extraBg = (m.overtimeOrWeekendMins > 0 || m.after16Mins > 0) ? '#EFF6FF' : rowBg;
+        const outBg = m.outingType === 'Wyjście służbowe' ? '#EFF6FF' : (m.outingType === 'Wyjście prywatne' ? '#FEE2E2' : rowBg);
+        const outColor = m.outingType === 'Wyjście służbowe' ? '#0B57D0' : (m.outingType === 'Wyjście prywatne' ? '#DC2626' : '#000000');
         return `
-          <tr style="background:${bg};">
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;font-weight:bold;">${r.dateStr}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.dayName}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.dayType}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.status}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:center;">${r.earlyStart}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.inTime || '-'}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.outTime || '-'}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${m.iStr || '-'}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${m.jStr || '-'}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;font-weight:bold;">${minsToHHMM(m.workMins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.toMakeUpMins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.overtimeOrWeekendMins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.after16Mins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;color:${outColor};font-weight:${m.outingType && m.outingType !== 'Nie' ? 'bold' : 'normal'};">${formatOutingLabel(r, m, false) || '-'}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.notes || ''}</td>
+          <tr style="background:${rowBg};color:#000000;">
+            <td style="border:1px solid #64748B;padding:4px 5px;font-weight:bold;">${r.dateStr}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${r.dayName}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${r.dayType}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${r.status}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;text-align:center;">${r.earlyStart}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${r.inTime || '-'}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${r.outTime || '-'}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${m.iStr || '-'}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${m.jStr || '-'}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;text-align:right;font-weight:bold;background:${workBg};">${minsToHHMM(m.workMins)}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;text-align:right;background:${makeUpBg};">${minsToHHMM(m.toMakeUpMins)}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;text-align:right;background:${extraBg};">${minsToHHMM(m.overtimeOrWeekendMins)}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;text-align:right;background:${extraBg};">${minsToHHMM(m.after16Mins)}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;background:${outBg};color:${outColor};font-weight:${m.outingType && m.outingType !== 'Nie' ? 'bold' : 'normal'};">${formatOutingLabel(r, m, false) || '-'}</td>
+            <td style="border:1px solid #64748B;padding:4px 5px;">${r.notes || ''}</td>
           </tr>
         `;
       }).join('');
@@ -3931,13 +4065,14 @@
       const summaryRowsHtml = Array.from({ length: halfCount }, (_, i) => {
         const left = summaryItems[i];
         const right = summaryItems[i + halfCount];
+        const zebraBg = i % 2 === 1 ? '#F8FAFC' : '#FFFFFF';
         return `
-          <tr>
-            <td style="border:1px solid #cbd5e1;padding:4px 6px;">${left[0]}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;font-weight:bold;background:#F8FAFC;">${left[1]}</td>
-            <td style="width:14px;border:none;"></td>
-            <td style="border:1px solid #cbd5e1;padding:4px 6px;">${right ? right[0] : ''}</td>
-            <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;font-weight:bold;background:#F8FAFC;">${right ? right[1] : ''}</td>
+          <tr style="background:${zebraBg};color:#000000;">
+            <td style="border:1px solid #64748B;padding:4px 6px;">${left[0]}</td>
+            <td style="border:1px solid #64748B;padding:4px 6px;text-align:right;font-weight:bold;background:#EFF6FF;">${left[1]}</td>
+            <td style="width:14px;border:none;background:#FFFFFF;"></td>
+            <td style="border:1px solid #64748B;padding:4px 6px;">${right ? right[0] : ''}</td>
+            <td style="border:1px solid #64748B;padding:4px 6px;text-align:right;font-weight:bold;background:#EFF6FF;">${right ? right[1] : ''}</td>
           </tr>
         `;
       }).join('');
@@ -3961,54 +4096,60 @@
       wrapper.style.width = '1090px';
       wrapper.style.background = '#FFFFFF';
       wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
-      wrapper.style.color = '#111827';
+      wrapper.style.color = '#000000';
       wrapper.innerHTML = `
-        <h2 style="font-size:15px;margin:0 0 4px 0;color:#0B57D0;">RAPORT MIESIĘCZNY – ${mName.toUpperCase()} ${appState.year}</h2>
-        <p style="font-size:11px;margin:0 0 10px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()} • Praca: <strong>${minsToHHMM(summary.totalWorkedMins)}</strong> / ${minsToHHMM(summary.nominalMins)} • Do odrob.: <strong>${minsToHHMM(summary.monthToMakeUpMins)}</strong> • Bilans: <strong>${minsToHHMM(summary.monthBalanceMins, true)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:9.5px;background:#FFFFFF;margin-bottom:14px;">
+        <div style="background:#BAE6FD;border:1px solid #64748B;padding:8px 10px;margin-bottom:4px;">
+          <h2 style="font-size:15px;margin:0;color:#000000;font-weight:bold;">RAPORT MIESIĘCZNY – ${mName.toUpperCase()} ${appState.year}</h2>
+        </div>
+        <div style="background:#F8FAFC;border:1px solid #64748B;padding:5px 10px;margin-bottom:10px;font-size:10.5px;color:#000000;">
+          ${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()} • Praca: <strong>${minsToHHMM(summary.totalWorkedMins)}</strong> / ${minsToHHMM(summary.nominalMins)} • Do odrob.: <strong>${minsToHHMM(summary.monthToMakeUpMins)}</strong> • Bilans: <strong>${minsToHHMM(summary.monthBalanceMins, true)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:9.5px;background:#FFFFFF;margin-bottom:14px;color:#000000;">
           <thead>
-            <tr style="background:#EDF2FA;color:#041E49;">
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Data</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Dzień</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Typ</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Status</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:center;">Wcześn.</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Wej.</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Wyj.</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">${colLabels.inLabel}</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">${colLabels.outLabel}</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Czas pracy</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Do odr.</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Week./Nadg.</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Po ${sched.endStr}</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Wyjście w czasie pracy</th>
-              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Uwagi</th>
+            <tr style="background:#BAE6FD;color:#000000;font-weight:bold;">
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Data</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Dzień</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Typ</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Status</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:center;">Wcześn.</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Wej.</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Wyj.</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">${colLabels.inLabel}</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">${colLabels.outLabel}</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:right;">Czas pracy</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:right;">Do odr.</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:right;">Week./Nadg.</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:right;">Po ${sched.endStr}</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Wyjście w czasie pracy</th>
+              <th style="border:1px solid #64748B;padding:4px 5px;text-align:left;">Uwagi</th>
             </tr>
           </thead>
           <tbody>
             ${daysHtml}
-            <tr style="background:#EDF2FA;font-weight:bold;">
-              <td style="border:1px solid #cbd5e1;padding:5px;">SUMA</td>
-              <td colspan="8" style="border:1px solid #cbd5e1;padding:5px;">SUMA MIESIĄCA</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.totalWorkedMins)}</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumColL)}</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumColM)}</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;">${sumOutHtml}</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;"></td>
+            <tr style="background:#DBEAFE;font-weight:bold;color:#000000;">
+              <td style="border:1px solid #64748B;padding:5px;">SUMA</td>
+              <td colspan="8" style="border:1px solid #64748B;padding:5px;">SUMA MIESIĄCA</td>
+              <td style="border:1px solid #64748B;padding:5px;text-align:right;background:#DCFCE7;">${minsToHHMM(summary.totalWorkedMins)}</td>
+              <td style="border:1px solid #64748B;padding:5px;text-align:right;background:${summary.sumColL > 0 ? '#FEF3C7' : '#DBEAFE'};">${minsToHHMM(summary.sumColL)}</td>
+              <td style="border:1px solid #64748B;padding:5px;text-align:right;">${minsToHHMM(summary.sumColM)}</td>
+              <td style="border:1px solid #64748B;padding:5px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #64748B;padding:5px;">${sumOutHtml}</td>
+              <td style="border:1px solid #64748B;padding:5px;"></td>
             </tr>
           </tbody>
         </table>
         <div style="page-break-inside:avoid;">
-          <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Podsumowanie miesiąca – ${mName} ${appState.year}</h3>
-          <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+          <div style="background:#BAE6FD;border:1px solid #64748B;padding:5px 8px;">
+            <h3 style="font-size:12px;margin:0;color:#000000;font-weight:bold;">PODSUMOWANIE MIESIĄCA – ${mName.toUpperCase()} ${appState.year}</h3>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;color:#000000;">
             <thead>
-              <tr style="background:#EDF2FA;color:#041E49;">
-                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;width:36%;">Wskaźnik</th>
-                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;width:13%;">Wartość</th>
+              <tr style="background:#DBEAFE;color:#000000;font-weight:bold;">
+                <th style="border:1px solid #64748B;padding:4px 6px;text-align:left;width:36%;">Wskaźnik</th>
+                <th style="border:1px solid #64748B;padding:4px 6px;text-align:right;width:13%;">Wartość</th>
                 <th style="width:14px;border:none;background:#FFFFFF;"></th>
-                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;width:36%;">Wskaźnik</th>
-                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;width:13%;">Wartość</th>
+                <th style="border:1px solid #64748B;padding:4px 6px;text-align:left;width:36%;">Wskaźnik</th>
+                <th style="border:1px solid #64748B;padding:4px 6px;text-align:right;width:13%;">Wartość</th>
               </tr>
             </thead>
             <tbody>
@@ -4397,12 +4538,18 @@
       wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
       wrapper.style.color = '#111827';
       wrapper.innerHTML = `
-        <h2 style="font-size:16px;margin:0 0 4px 0;color:#0B57D0;">RAPORT CAŁOROCZNY – ROK ${appState.year}</h2>
-        <p style="font-size:11px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}${getRoundingShortSummary()} • Nominał roczny: <strong>${minsToHHMM(t.totNominal)}</strong> • Łącznie praca: <strong>${minsToHHMM(t.totWorked)}</strong> • Do odrob.: <strong>${minsToHHMM(t.totMakeUp)}</strong> • Bilans: <strong>${minsToHHMM(t.totBalance, true)}</strong> • Wyj. służb.: <strong>${minsToHHMM(t.totBusinessOuting)}</strong> • Wyj. pryw.: <strong>${minsToHHMM(t.totPrivateOuting)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
-        <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Zestawienie miesięczne</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:9.5px;background:#FFFFFF;margin-bottom:14px;">
+        <div style="background:#BAE6FD;border:1px solid #64748B;padding:8px 10px;margin-bottom:4px;">
+          <h2 style="font-size:16px;margin:0;color:#000000;font-weight:bold;">RAPORT CAŁOROCZNY – ROK ${appState.year}</h2>
+        </div>
+        <div style="background:#F8FAFC;border:1px solid #64748B;padding:5px 10px;margin-bottom:10px;font-size:10.5px;color:#000000;">
+          ${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}${getRoundingShortSummary()} • Nominał roczny: <strong>${minsToHHMM(t.totNominal)}</strong> • Łącznie praca: <strong>${minsToHHMM(t.totWorked)}</strong> • Do odrob.: <strong>${minsToHHMM(t.totMakeUp)}</strong> • Bilans: <strong>${minsToHHMM(t.totBalance, true)}</strong> • Wyj. służb.: <strong>${minsToHHMM(t.totBusinessOuting)}</strong> • Wyj. pryw.: <strong>${minsToHHMM(t.totPrivateOuting)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}
+        </div>
+        <div style="background:#BAE6FD;border:1px solid #64748B;padding:5px 8px;">
+          <h3 style="font-size:12px;margin:0;color:#000000;font-weight:bold;">ZESTAWIENIE MIESIĘCZNE</h3>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:9.5px;background:#FFFFFF;margin-bottom:14px;color:#000000;">
           <thead>
-            <tr style="background:#EDF2FA;color:#041E49;">
+            <tr style="background:#DBEAFE;color:#000000;font-weight:bold;">
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Miesiąc</th>
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Dni rob.</th>
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Nominał</th>
@@ -4807,13 +4954,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.5) ---
-    const APP_VERSION = '1.5.5';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.6) ---
+    const APP_VERSION = '1.5.6';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.5.5';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.5.apk';
+    const TARGET_RELEASE_VERSION = '1.5.6';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.6.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
