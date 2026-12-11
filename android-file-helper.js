@@ -60,20 +60,47 @@ window.AndroidFileHelper = {
   /**
    * Nadpisuje istniejacy plik po URI (Android SAF) bez wymagania uprawnien do pamieci.
    */
+  async sendBytesChunked(uri, bufferOrTypedArray, chunkBytes = 32768) {
+    const saf = this.getSafPlugin();
+    if (!saf || typeof saf.writeBase64Chunk !== 'function') {
+      throw new Error('Brak natywnego pluginu NativeFileSAF.writeBase64Chunk');
+    }
+    const bytes = bufferOrTypedArray instanceof Uint8Array
+      ? bufferOrTypedArray
+      : new Uint8Array(bufferOrTypedArray);
+    const total = bytes.length;
+    if (total === 0) {
+      await saf.writeBase64Chunk({ uri, base64: '', firstChunk: true, lastChunk: true });
+      return;
+    }
+    for (let offset = 0; offset < total; offset += chunkBytes) {
+      const end = Math.min(offset + chunkBytes, total);
+      const sub = bytes.subarray(offset, end);
+      const b64 = this.arrayBufferToBase64(sub);
+      await saf.writeBase64Chunk({
+        uri,
+        base64: b64,
+        firstChunk: offset === 0,
+        lastChunk: end >= total
+      });
+    }
+  },
+
   async overwriteNativeUri(uri, data) {
     const saf = this.getSafPlugin();
-    if (!saf || typeof saf.writeUri !== 'function') {
-      throw new Error('Brak natywnego pluginu NativeFileSAF.writeUri');
+    if (!saf || typeof saf.writeBase64Chunk !== 'function') {
+      throw new Error('Brak natywnego pluginu NativeFileSAF.writeBase64Chunk');
     }
     if (!uri) {
       throw new Error('Brak URI pliku do nadpisania');
     }
-    const base64 = this.toCleanBase64(data);
-    const res = await saf.writeUri({ uri, base64 });
-    if (!res || res.success !== true) {
-      throw new Error('Nie udalo sie nadpisac pliku');
+    if (typeof data === 'string') {
+      const clean = data.includes(',') ? data.split(',')[1] : data;
+      await saf.writeBase64Chunk({ uri, base64: clean, firstChunk: true, lastChunk: true });
+      return { success: true, uri };
     }
-    return res;
+    await this.sendBytesChunked(uri, data);
+    return { success: true, uri };
   },
 
   /**
@@ -81,18 +108,23 @@ window.AndroidFileHelper = {
    */
   async saveWithSystemPicker(fileName, data, mimeType = 'application/octet-stream') {
     const saf = this.getSafPlugin();
-    if (!saf || typeof saf.createDocument !== 'function') {
-      throw new Error('Brak natywnego pluginu NativeFileSAF.createDocument');
+    if (!saf || typeof saf.pickSaveUri !== 'function' || typeof saf.writeBase64Chunk !== 'function') {
+      throw new Error('Brak natywnego pluginu NativeFileSAF strumieniowego zapisu');
     }
-    const base64 = this.toCleanBase64(data);
-    const res = await saf.createDocument({ fileName, mimeType, base64 });
-    if (!res || res.cancelled) {
+    const picked = await saf.pickSaveUri({ fileName, mimeType });
+    if (!picked || picked.cancelled || !picked.uri) {
       return { cancelled: true };
+    }
+    if (typeof data === 'string') {
+      const clean = data.includes(',') ? data.split(',')[1] : data;
+      await saf.writeBase64Chunk({ uri: picked.uri, base64: clean, firstChunk: true, lastChunk: true });
+    } else {
+      await this.sendBytesChunked(picked.uri, data);
     }
     return {
       cancelled: false,
-      uri: res.uri || null,
-      name: res.name || fileName
+      uri: picked.uri,
+      name: picked.name || fileName
     };
   },
 
@@ -104,21 +136,21 @@ window.AndroidFileHelper = {
 
     if (this.isNative()) {
       const saf = this.getSafPlugin();
-      if (!saf || typeof saf.createDocument !== 'function') {
+      if (!saf || typeof saf.pickSaveUri !== 'function' || typeof saf.writeBase64Chunk !== 'function') {
         cleanBase64 = null;
-        throw new Error('Brak natywnego pluginu NativeFileSAF do zapisu pliku');
+        throw new Error('Brak natywnego pluginu NativeFileSAF strumieniowego zapisu');
       }
       try {
-        const res = await saf.createDocument({
-          fileName,
-          mimeType,
-          base64: cleanBase64
-        });
-        cleanBase64 = null;
-        if (res && res.cancelled) {
+        const picked = await saf.pickSaveUri({ fileName, mimeType });
+        if (!picked || picked.cancelled || !picked.uri) {
           return { cancelled: true, uri: null };
         }
-        return { cancelled: false, uri: res ? res.uri : null, name: res ? res.name : fileName };
+        if (typeof data === 'string') {
+          await saf.writeBase64Chunk({ uri: picked.uri, base64: cleanBase64, firstChunk: true, lastChunk: true });
+        } else {
+          await this.sendBytesChunked(picked.uri, data);
+        }
+        return { cancelled: false, uri: picked.uri, name: picked.name || fileName };
       } finally {
         cleanBase64 = null;
       }
