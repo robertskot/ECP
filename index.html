@@ -2705,7 +2705,7 @@
         wb.SheetNames.unshift('Podsumowanie Roczne');
       }
 
-      const arr = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+      const arr = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       return arr;
     }
 
