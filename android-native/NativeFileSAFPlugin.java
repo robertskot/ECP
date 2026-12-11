@@ -230,7 +230,11 @@ public class NativeFileSAFPlugin extends Plugin {
                     call.reject("Nie mozna zapisac w wybranej lokalizacji");
                     return;
                 }
-                os.write(fileBytes);
+                int chunkSize = 16384;
+                for (int offset = 0; offset < fileBytes.length; offset += chunkSize) {
+                    int len = Math.min(chunkSize, fileBytes.length - offset);
+                    os.write(fileBytes, offset, len);
+                }
                 os.flush();
             }
 
@@ -243,6 +247,8 @@ public class NativeFileSAFPlugin extends Plugin {
             if (call != null) {
                 call.reject("Blad zapisu pliku: " + e.getMessage());
             }
+        } finally {
+            fileBytes = null;
         }
     }
 
