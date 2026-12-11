@@ -30,6 +30,7 @@ import java.io.OutputStream;
 public class NativeFileSAFPlugin extends Plugin {
 
     private File pendingExportFile = null;
+    private final java.util.Map<String, OutputStream> openStreams = new java.util.concurrent.ConcurrentHashMap<>();
 
     @PluginMethod
     public void openDocument(PluginCall call) {
@@ -271,6 +272,107 @@ public class NativeFileSAFPlugin extends Plugin {
             if (exportFile != null && exportFile.exists()) {
                 try { exportFile.delete(); } catch (Exception ignored) {}
             }
+        }
+    }
+
+
+    @PluginMethod
+    public void pickSaveUri(PluginCall call) {
+        try {
+            String fileName = call.getString("fileName", "EwidencjaCzasuPracy.xlsx");
+            String mimeType = call.getString("mimeType", "application/octet-stream");
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mimeType);
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
+            intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            );
+            startActivityForResult(call, intent, "handlePickSaveResult");
+        } catch (Throwable e) {
+            call.reject("Blad otwierania okna zapisu: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void handlePickSaveResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            JSObject ret = new JSObject();
+            ret.put("cancelled", true);
+            call.resolve(ret);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        if (uri == null) {
+            JSObject ret = new JSObject();
+            ret.put("cancelled", true);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            );
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("cancelled", false);
+        ret.put("uri", uri.toString());
+        ret.put("name", queryDisplayName(uri));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void writeBase64Chunk(PluginCall call) {
+        String uriStr = call.getString("uri");
+        String chunkB64 = call.getString("base64");
+        boolean firstChunk = Boolean.TRUE.equals(call.getBoolean("firstChunk", false));
+        boolean lastChunk = Boolean.TRUE.equals(call.getBoolean("lastChunk", false));
+
+        if (uriStr == null || uriStr.isEmpty()) {
+            call.reject("Brak URI docelowego");
+            return;
+        }
+
+        try {
+            OutputStream os = openStreams.get(uriStr);
+            if (firstChunk || os == null) {
+                if (os != null) {
+                    try { os.close(); } catch (Exception ignored) {}
+                    openStreams.remove(uriStr);
+                }
+                Uri uri = Uri.parse(uriStr);
+                os = getContext().getContentResolver().openOutputStream(uri, "wt");
+                if (os == null) {
+                    call.reject("Nie mozna otworzyc pliku do zapisu");
+                    return;
+                }
+                openStreams.put(uriStr, os);
+            }
+
+            if (chunkB64 != null && !chunkB64.isEmpty()) {
+                byte[] decoded = Base64.decode(chunkB64, Base64.DEFAULT);
+                os.write(decoded, 0, decoded.length);
+            }
+
+            if (lastChunk) {
+                os.flush();
+                os.close();
+                openStreams.remove(uriStr);
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            OutputStream badOs = openStreams.remove(uriStr);
+            if (badOs != null) {
+                try { badOs.close(); } catch (Exception ignored) {}
+            }
+            call.reject("Blad zapisu porcji danych: " + e.getMessage());
         }
     }
 
