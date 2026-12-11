@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.5.4" />
+  <meta name="app-version" content="1.5.5" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -447,8 +447,8 @@
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h3 id="after16Heading" class="text-sm font-bold text-[#041E49]">Wykaz dni z pracą po godz. 16:00 oraz zgłoszonym wcześniejszym startem</h3>
-              <p id="after16Subheading" class="text-[11px] text-[#444746]">Automatyczny wykaz z kolumną Wejście i eksportem</p>
+              <h3 id="after16Heading" class="text-sm font-bold text-[#041E49]">Wykaz dni z pracą przed 8 / po 16:00 oraz zgłoszonym wyjściem w czasie pracy</h3>
+              <p id="after16Subheading" class="text-[11px] text-[#444746]">Automatyczny wykaz z kolumną Wejście, wyjściami i eksportem</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="exportAfter16Excel()" class="px-3 py-1.5 rounded-xl bg-[#E8F5E9] text-[#137333] border border-[#CEEAD6] text-xs font-bold active:scale-95 transition">
@@ -472,6 +472,8 @@
                   <th id="thReportBeforeStart" class="text-right">Przed 08:00</th>
                   <th id="thReportAfterEnd" class="text-right">Po 16:00</th>
                   <th class="text-right">Razem</th>
+                  <th>Wyjście w czasie pracy</th>
+                  <th class="text-right">Czas wyj.</th>
                   <th>Uwagi</th>
                 </tr>
               </thead>
@@ -708,7 +710,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.4</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.5</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -1202,7 +1204,8 @@
         before8Mins = Math.max(0, sched.startMins - iMins);
       }
 
-      const qualifiesAfter16Report = after16Mins > 0 || row.earlyStart === 'Tak';
+      const hasOuting = outingType !== 'Nie' || outingDurationMins > 0 || Boolean(row.outingOutTime || row.outingInTime);
+      const qualifiesAfter16Report = after16Mins > 0 || row.earlyStart === 'Tak' || hasOuting;
 
       return {
         hStr: minsToTimeStr(hMins),
@@ -1234,6 +1237,7 @@
       let sumBefore8Mins = 0;
       let sumBusinessOutingMins = 0;
       let sumPrivateOutingMins = 0;
+      let sumReportOutingMins = 0;
 
       let vacRegular = 0;
       let vacOnDemand = 0;
@@ -1276,15 +1280,15 @@
 
         if (m.qualifiesAfter16Report) {
           sumBefore8Mins += m.before8Mins;
-          let autoNote = r.notes ? String(r.notes).trim() : '';
-          if (m.outingType && m.outingType !== 'Nie') {
-            const outRange = (r.outingOutTime || r.outingInTime) ? ` (${r.outingOutTime || '?'}–${r.outingInTime || '?'})` : '';
-            const outDur = m.outingDurationMins > 0 ? ` [${minsToHHMM(m.outingDurationMins)}]` : '';
-            const outingTag = `${m.outingType}${outRange}${outDur}`;
-            if (!autoNote.toLowerCase().includes(m.outingType.toLowerCase())) {
-              autoNote = autoNote ? `${autoNote}; ${outingTag}` : outingTag;
-            }
+          sumReportOutingMins += m.outingDurationMins || 0;
+          const hasOutingEntry = (m.outingType && m.outingType !== 'Nie') || m.outingDurationMins > 0 || Boolean(r.outingOutTime || r.outingInTime);
+          let outingDesc = '-';
+          if (hasOutingEntry) {
+            const typeLabel = (m.outingType && m.outingType !== 'Nie') ? m.outingType : 'Wyjście';
+            const rangePart = (r.outingOutTime || r.outingInTime) ? ` (${r.outingOutTime || '?'}–${r.outingInTime || '?'})` : '';
+            outingDesc = `${typeLabel}${rangePart}`;
           }
+          const cleanNote = r.notes ? String(r.notes).trim() : '';
           after16Rows.push({
             lp: after16Rows.length + 1,
             dateStr: r.dateStr,
@@ -1294,7 +1298,12 @@
             before8Mins: m.before8Mins,
             after16Mins: m.after16Mins,
             totalExtraMins: m.before8Mins + m.after16Mins,
-            notes: autoNote
+            outingType: m.outingType || 'Nie',
+            outingOutTime: r.outingOutTime || '',
+            outingInTime: r.outingInTime || '',
+            outingDesc,
+            outingDurationMins: m.outingDurationMins || 0,
+            notes: cleanNote
           });
         }
       });
@@ -1330,6 +1339,7 @@
         sumBefore8Mins,
         sumBusinessOutingMins,
         sumPrivateOutingMins,
+        sumReportOutingMins,
         after16Rows
       };
     }
@@ -1765,7 +1775,7 @@
     function renderMonthSummaryAndReport(mName, summary) {
       const sched = getWorkScheduleCfg();
       document.getElementById('monthSummaryHeading').textContent = `PODSUMOWANIE – ${mName.toUpperCase()} ${appState.year}`;
-      document.getElementById('after16Heading').textContent = `Wykaz dni z pracą po godz. ${sched.endStr} oraz zgłoszonym wcześniejszym startem – ${mName} ${appState.year}`;
+      document.getElementById('after16Heading').textContent = `Wykaz dni z pracą przed ${sched.startHour} / po ${sched.endStr} oraz zgłoszonym wyjściem w czasie pracy – ${mName} ${appState.year}`;
       document.getElementById('after16Subheading').textContent = `Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()}`;
 
       const statsList = buildMonthSummaryItems(summary, sched);
@@ -1779,9 +1789,13 @@
 
       const repTbody = document.getElementById('after16Tbody');
       if (summary.after16Rows.length === 0) {
-        repTbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-[#444746]">Brak dni z pracą po godz. ${sched.endStr} lub zgłoszonym wcześniejszym startem w tym miesiącu.</td></tr>`;
+        repTbody.innerHTML = `<tr><td colspan="11" class="text-center py-4 text-[#444746]">Brak dni z pracą przed ${sched.startHour} / po ${sched.endStr} lub zgłoszonym wyjściem w czasie pracy w tym miesiącu.</td></tr>`;
       } else {
-        const rowsHtml = summary.after16Rows.map((item) => `
+        const rowsHtml = summary.after16Rows.map((item) => {
+          const outColorClass = item.outingType === 'Wyjście służbowe'
+            ? 'text-[#0B57D0] font-semibold'
+            : (item.outingType === 'Wyjście prywatne' ? 'text-[#DC2626] font-semibold' : 'text-[#444746]');
+          return `
           <tr>
             <td>${item.lp}</td>
             <td class="font-semibold">${item.dateStr}</td>
@@ -1791,9 +1805,12 @@
             <td class="text-right">${minsToHHMM(item.before8Mins)}</td>
             <td class="text-right">${minsToHHMM(item.after16Mins)}</td>
             <td class="text-right font-bold text-[#0B57D0]">${minsToHHMM(item.totalExtraMins)}</td>
+            <td class="${outColorClass}">${item.outingDesc}</td>
+            <td class="text-right font-semibold">${item.outingDurationMins > 0 ? minsToHHMM(item.outingDurationMins) : '-'}</td>
             <td class="text-[#444746]">${item.notes}</td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
         const totalRowHtml = `
           <tr class="bg-[#EDF2FA] font-bold text-[#041E49]">
@@ -1805,6 +1822,8 @@
             <td class="text-right">${minsToHHMM(summary.sumBefore8Mins)}</td>
             <td class="text-right">${minsToHHMM(summary.sumAfter16Mins)}</td>
             <td class="text-right">${minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins)}</td>
+            <td class="text-[11px] font-semibold">Służb.: ${minsToHHMM(summary.sumBusinessOutingMins || 0)} • Pryw.: ${minsToHHMM(summary.sumPrivateOutingMins || 0)}</td>
+            <td class="text-right">${minsToHHMM(summary.sumReportOutingMins || 0)}</td>
             <td></td>
           </tr>
         `;
@@ -3057,7 +3076,7 @@
       return true;
     }
 
-    // --- DEDICATED EXPORT: AFTER 16:00 & EARLY START REPORT (XLSX + PDF) ---
+    // --- DEDICATED EXPORT: BEFORE 8 / AFTER 16:00 & WORK OUTINGS REPORT (XLSX + PDF) ---
     async function exportAfter16Excel() {
       const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
       const summary = calcMonthSummary(mName);
@@ -3065,9 +3084,14 @@
       const sched = getWorkScheduleCfg();
 
       const aoa = [
-        [`WYKAZ DNI Z PRACĄ PO GODZ. ${sched.endStr} ORAZ ZGŁOSZONYM WCZEŚNIEJSZYM STARTEM – ${mName.toUpperCase()} ${appState.year}`],
+        [`WYKAZ DNI Z PRACĄ PRZED ${sched.startHour} / PO ${sched.endStr} ORAZ ZGŁOSZONYM WYJŚCIEM W CZASIE PRACY – ${mName.toUpperCase()} ${appState.year}`],
         [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Reguła czasu: Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()}`],
-        ['Lp.', 'Data', 'Dzień', colLabels.inLabel, colLabels.outLabel, `Czas przed ${sched.startStr} [hh:mm]`, `Czas po ${sched.endStr} [hh:mm]`, `Razem przed ${sched.startHour} / po ${sched.endHour} [hh:mm]`, 'Uwagi']
+        [
+          'Lp.', 'Data', 'Dzień', colLabels.inLabel, colLabels.outLabel,
+          `Czas przed ${sched.startStr} [hh:mm]`, `Czas po ${sched.endStr} [hh:mm]`,
+          `Razem przed ${sched.startHour} / po ${sched.endHour} [hh:mm]`,
+          'Wyjście w czasie pracy', 'Godz. wyjścia', 'Godz. powrotu', 'Czas wyjścia [hh:mm]', 'Uwagi'
+        ]
       ];
 
       summary.after16Rows.forEach((item) => {
@@ -3080,6 +3104,10 @@
           minsToHHMM(item.before8Mins),
           minsToHHMM(item.after16Mins),
           minsToHHMM(item.totalExtraMins),
+          item.outingType && item.outingType !== 'Nie' ? item.outingType : '-',
+          item.outingOutTime || '-',
+          item.outingInTime || '-',
+          item.outingDurationMins > 0 ? minsToHHMM(item.outingDurationMins) : '0:00',
           item.notes
         ]);
       });
@@ -3093,6 +3121,10 @@
         minsToHHMM(summary.sumBefore8Mins),
         minsToHHMM(summary.sumAfter16Mins),
         minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins),
+        `Służb.: ${minsToHHMM(summary.sumBusinessOutingMins || 0)} | Pryw.: ${minsToHHMM(summary.sumPrivateOutingMins || 0)}`,
+        '',
+        '',
+        minsToHHMM(summary.sumReportOutingMins || 0),
         ''
       ]);
 
@@ -3100,17 +3132,17 @@
       applyStyledTableSheet(
         ws,
         [
-          { wch: 7 }, { wch: 13 }, { wch: 9 }, { wch: 22 }, { wch: 22 },
-          { wch: 22 }, { wch: 20 }, { wch: 24 }, { wch: 36 }
+          { wch: 7 }, { wch: 13 }, { wch: 9 }, { wch: 21 }, { wch: 21 },
+          { wch: 21 }, { wch: 20 }, { wch: 23 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 34 }
         ],
-        [5, 6, 7],
+        [5, 6, 7, 11],
         true
       );
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, `Wykaz_${mName}`);
 
       const safeMonth = mName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
-      const fileName = appendEmployeeToFileName(`Wykaz_po16_${safeMonth}_${appState.year}.xlsx`);
+      const fileName = appendEmployeeToFileName(`Wykaz_przed8_po16_wyjscia_${safeMonth}_${appState.year}.xlsx`);
       await saveXlsxWorkbookFile(wb, fileName);
       showToast(`Zapisano wykaz Excel: ${fileName}`);
     }
@@ -3143,16 +3175,16 @@
 
       // Title banner: light blue fill, black text
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11.5);
+      doc.setFontSize(10.5);
       doc.setFillColor(186, 230, 253);
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.3);
       doc.rect(startX, 8, 277, 13, 'F');
       doc.rect(startX, 8, 277, 13, 'S');
       doc.setTextColor(0, 0, 0);
-      doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PO GODZ. ${sched.endStr} ORAZ ZGLOSZONYM WCZESNIEJSZYM STARTEM`), startX + 3, 16);
+      doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PRZED ${sched.startHour} / PO ${sched.endStr} ORAZ ZGLOSZONYM WYJSCIEM W CZASIE PRACY`), startX + 3, 16);
 
-      // Subtitle bar: Arial font so employee, period, start, norm, rounding and date stay inside page width
+      // Subtitle bar
       setPdfArialFont(doc, 'normal', 6.5);
       doc.setFillColor(248, 250, 252);
       doc.rect(startX, 21.5, 277, 6.5, 'F');
@@ -3163,13 +3195,14 @@
       );
       doc.text(subtitleLine, startX + 2.5, 25.5, { maxWidth: 272 });
 
-      const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), `Przed ${sched.startStr}`, `Po ${sched.endStr}`, 'Razem', 'Uwagi'];
-      const colWidths = [11, 24, 15, 34, 34, 24, 24, 24, 87];
+      // Total width = 277 mm (11 columns)
+      const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), `Przed ${sched.startStr}`, `Po ${sched.endStr}`, 'Razem', 'Wyjscie w czasie pracy', 'Czas wyj.', 'Uwagi'];
+      const colWidths = [9, 20, 12, 26, 26, 19, 19, 19, 44, 17, 66];
       let y = 30;
 
       const drawAfter16Header = (posY) => {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
+        doc.setFontSize(7.2);
         doc.setFillColor(186, 230, 253);
         doc.setDrawColor(100, 116, 139);
         doc.setLineWidth(0.3);
@@ -3179,7 +3212,7 @@
           doc.rect(hx, posY, colWidths[i], 7, 'F');
           doc.rect(hx, posY, colWidths[i], 7, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.text(String(h || ''), hx + 1.5, posY + 4.6);
+          doc.text(String(h || ''), hx + 1.2, posY + 4.6);
           hx += colWidths[i];
         });
         return posY + 7;
@@ -3188,7 +3221,7 @@
       y = drawAfter16Header(y);
 
       const dataRows = summary.after16Rows.length === 0
-        ? [['-', 'Brak wpisow w wybranym miesiacu', '', '', '', '', '', '', '']]
+        ? [['-', 'Brak wpisow w wybranym miesiacu', '', '', '', '', '', '', '', '', '']]
         : summary.after16Rows.map((item) => [
             String(item.lp),
             item.dateStr,
@@ -3198,6 +3231,8 @@
             minsToHHMM(item.before8Mins),
             minsToHHMM(item.after16Mins),
             minsToHHMM(item.totalExtraMins),
+            stripPlDiacritics(item.outingDesc || '-'),
+            item.outingDurationMins > 0 ? minsToHHMM(item.outingDurationMins) : '-',
             stripPlDiacritics(item.notes)
           ]);
 
@@ -3210,6 +3245,8 @@
         minsToHHMM(summary.sumBefore8Mins),
         minsToHHMM(summary.sumAfter16Mins),
         minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins),
+        `Sl:${minsToHHMM(summary.sumBusinessOutingMins || 0)} Pr:${minsToHHMM(summary.sumPrivateOutingMins || 0)}`,
+        minsToHHMM(summary.sumReportOutingMins || 0),
         ''
       ]);
 
@@ -3217,18 +3254,20 @@
         const isTotal = rIdx === dataRows.length - 1;
         const isEmpty = summary.after16Rows.length === 0 && rIdx === 0;
         doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
-        doc.setFontSize(isTotal ? 8.2 : 8);
+        doc.setFontSize(isTotal ? 7.4 : 7.2);
 
-        const noteText = String(r[8] || '');
-        const noteLines = noteText ? doc.splitTextToSize(noteText, colWidths[8] - 3) : [''];
-        const lineCount = Math.max(1, noteLines.length);
-        const rowH = Math.max(6.5, lineCount * 3.8 + 2.7);
+        const outText = String(r[8] || '');
+        const outLines = outText ? doc.splitTextToSize(outText, colWidths[8] - 2.4) : [''];
+        const noteText = String(r[10] || '');
+        const noteLines = noteText ? doc.splitTextToSize(noteText, colWidths[10] - 2.4) : [''];
+        const lineCount = Math.max(1, outLines.length, noteLines.length);
+        const rowH = Math.max(6.2, lineCount * 3.6 + 2.5);
 
         if (y + rowH > 198) {
           doc.addPage();
           y = drawAfter16Header(12);
           doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
-          doc.setFontSize(isTotal ? 8.2 : 8);
+          doc.setFontSize(isTotal ? 7.4 : 7.2);
         }
 
         let x = startX;
@@ -3244,6 +3283,8 @@
               fillRgb = [236, 253, 245];
             } else if (cIdx === 5 || cIdx === 6) {
               fillRgb = zebra ? [239, 246, 255] : [248, 250, 252];
+            } else if ((cIdx === 8 || cIdx === 9) && r[8] && r[8] !== '-') {
+              fillRgb = String(r[8]).startsWith('Wyjscie prywatne') ? [254, 226, 226] : [239, 246, 255];
             } else {
               fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
             }
@@ -3253,9 +3294,11 @@
           doc.rect(x, y, colWidths[cIdx], rowH, 'S');
           doc.setTextColor(0, 0, 0);
           if (cIdx === 8) {
-            doc.text(noteLines, x + 1.5, y + 4.3);
+            doc.text(outLines, x + 1.2, y + 4.1);
+          } else if (cIdx === 10) {
+            doc.text(noteLines, x + 1.2, y + 4.1);
           } else {
-            doc.text(String(cell || ''), x + 1.5, y + 4.3);
+            doc.text(String(cell || ''), x + 1.2, y + 4.1);
           }
           x += colWidths[cIdx];
         });
@@ -3274,7 +3317,7 @@
       const colLabels = getRoundingColumnLabels();
       const sched = getWorkScheduleCfg();
       const safeMonth = stripPlDiacritics(mName);
-      const fileName = appendEmployeeToFileName(`Wykaz_po16_${safeMonth}_${appState.year}.pdf`);
+      const fileName = appendEmployeeToFileName(`Wykaz_przed8_po16_wyjscia_${safeMonth}_${appState.year}.pdf`);
 
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         try {
@@ -3287,26 +3330,33 @@
       }
 
       const rowsHtml = summary.after16Rows.length === 0
-        ? `<tr><td colspan="9" style="text-align:center;padding:12px;border:1px solid #cbd5e1;">Brak wpisów w wybranym miesiącu</td></tr>`
-        : summary.after16Rows.map((item) => `
+        ? `<tr><td colspan="11" style="text-align:center;padding:12px;border:1px solid #cbd5e1;">Brak wpisów w wybranym miesiącu</td></tr>`
+        : summary.after16Rows.map((item) => {
+          const outColor = item.outingType === 'Wyjście służbowe'
+            ? '#0B57D0'
+            : (item.outingType === 'Wyjście prywatne' ? '#DC2626' : '#111827');
+          return `
           <tr>
-            <td style="border:1px solid #cbd5e1;padding:6px;">${item.lp}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${item.dateStr}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;">${item.dayName}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;">${item.inEffStr}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;">${item.outEffStr}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(item.before8Mins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(item.after16Mins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;font-weight:bold;">${minsToHHMM(item.totalExtraMins)}</td>
-            <td style="border:1px solid #cbd5e1;padding:6px;">${item.notes}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${item.lp}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${item.dateStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${item.dayName}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${item.inEffStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${item.outEffStr}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(item.before8Mins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(item.after16Mins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${minsToHHMM(item.totalExtraMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;color:${outColor};font-weight:${item.outingDesc !== '-' ? 'bold' : 'normal'};">${item.outingDesc}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${item.outingDurationMins > 0 ? minsToHHMM(item.outingDurationMins) : '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${item.notes}</td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
       const host = document.createElement('div');
       host.style.position = 'fixed';
       host.style.left = '0';
       host.style.top = '0';
-      host.style.width = '1050px';
+      host.style.width = '1120px';
       host.style.background = '#FFFFFF';
       host.style.zIndex = '-1';
       host.style.opacity = '1';
@@ -3314,39 +3364,43 @@
 
       const wrapper = document.createElement('div');
       wrapper.style.padding = '16px';
-      wrapper.style.width = '1020px';
+      wrapper.style.width = '1090px';
       wrapper.style.background = '#FFFFFF';
       wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
       wrapper.style.color = '#111827';
       wrapper.innerHTML = `
-        <h2 style="font-size:15px;margin:0 0 4px 0;color:#0B57D0;">WYKAZ DNI Z PRACĄ PO GODZ. ${sched.endStr} ORAZ ZGŁOSZONYM WCZEŚNIEJSZYM STARTEM</h2>
-        <p style="font-size:12px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Okres: <strong>${mName} ${appState.year}</strong> • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:11px;background:#FFFFFF;">
+        <h2 style="font-size:14.5px;margin:0 0 4px 0;color:#0B57D0;">WYKAZ DNI Z PRACĄ PRZED ${sched.startHour} / PO ${sched.endStr} ORAZ ZGŁOSZONYM WYJŚCIEM W CZASIE PRACY</h2>
+        <p style="font-size:11.5px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Okres: <strong>${mName} ${appState.year}</strong> • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
+        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
           <thead>
             <tr style="background:#EDF2FA;color:#041E49;">
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Lp.</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Data</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Dzień</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${colLabels.inLabel}</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${colLabels.outLabel}</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Przed ${sched.startStr}</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Po ${sched.endStr}</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Razem</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Uwagi</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Lp.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Data</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Dzień</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">${colLabels.inLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">${colLabels.outLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Przed ${sched.startStr}</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Po ${sched.endStr}</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Razem</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Wyjście w czasie pracy</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Czas wyj.</th>
+              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Uwagi</th>
             </tr>
           </thead>
           <tbody>
             ${rowsHtml}
             <tr style="background:#EDF2FA;font-weight:bold;">
-              <td style="border:1px solid #cbd5e1;padding:6px;">RAZEM</td>
-              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
-              <td style="border:1px solid #cbd5e1;padding:6px;">${summary.after16DaysCount} dni</td>
-              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
-              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
-              <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(summary.sumBefore8Mins)}</td>
-              <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
-              <td style="border:1px solid #cbd5e1;padding:6px;text-align:right;">${minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins)}</td>
-              <td style="border:1px solid #cbd5e1;padding:6px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">RAZEM</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">${summary.after16DaysCount} dni</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:5px;"></td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumBefore8Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">Służb.: ${minsToHHMM(summary.sumBusinessOutingMins || 0)} • Pryw.: ${minsToHHMM(summary.sumPrivateOutingMins || 0)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumReportOutingMins || 0)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;"></td>
             </tr>
           </tbody>
         </table>
@@ -4753,13 +4807,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.4) ---
-    const APP_VERSION = '1.5.4';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.5) ---
+    const APP_VERSION = '1.5.5';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.5.4';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.4.apk';
+    const TARGET_RELEASE_VERSION = '1.5.5';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.5.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
