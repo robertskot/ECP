@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.5.1" />
+  <meta name="app-version" content="1.5.2" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -498,6 +498,7 @@
                 <th class="text-right">Do odrobienia</th>
                 <th class="text-right">Week./Nadg.</th>
                 <th id="thTableAfterEnd" class="text-right">Po 16:00</th>
+                <th>Wyjście w czasie pracy</th>
                 <th>Uwagi</th>
               </tr>
             </thead>
@@ -704,7 +705,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.1</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.2</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -934,6 +935,9 @@
             earlyStart: 'Nie',
             inTime: '',
             outTime: '',
+            outingType: 'Nie',
+            outingOutTime: '',
+            outingInTime: '',
             notes: holidayName
           });
         }
@@ -1157,9 +1161,20 @@
       let iMins = applyRoundingMins(hMins, true);  // Wejście efektywne / zaokr.
       let jMins = applyRoundingMins(gMins, false); // Wyjście efektywne / zaokr.
 
+      const outingType = row.outingType || 'Nie';
+      const outStartMins = timeStrToMins(row.outingOutTime);
+      const outEndMins = timeStrToMins(row.outingInTime);
+      let outingDurationMins = 0;
+      if (outingType !== 'Nie' && outStartMins !== null && outEndMins !== null) {
+        outingDurationMins = Math.max(0, outEndMins - outStartMins);
+      }
+      const businessOutingMins = outingType === 'Wyjście służbowe' ? outingDurationMins : 0;
+      const privateOutingMins = outingType === 'Wyjście prywatne' ? outingDurationMins : 0;
+
       let workMins = 0; // K
       if (iMins !== null && jMins !== null) {
-        workMins = Math.max(0, jMins - iMins);
+        const rawWorkMins = Math.max(0, jMins - iMins);
+        workMins = Math.max(0, rawWorkMins - privateOutingMins);
       }
 
       let toMakeUpMins = 0; // L
@@ -1195,6 +1210,10 @@
         overtimeOrWeekendMins,
         after16Mins,
         before8Mins,
+        outingType,
+        outingDurationMins,
+        businessOutingMins,
+        privateOutingMins,
         qualifiesAfter16Report
       };
     }
@@ -1210,6 +1229,8 @@
       let sumColM = 0;
       let sumAfter16Mins = 0;
       let sumBefore8Mins = 0;
+      let sumBusinessOutingMins = 0;
+      let sumPrivateOutingMins = 0;
 
       let vacRegular = 0;
       let vacOnDemand = 0;
@@ -1238,6 +1259,8 @@
         sumColL += m.toMakeUpMins;
         sumColM += m.overtimeOrWeekendMins;
         sumAfter16Mins += m.after16Mins;
+        sumBusinessOutingMins += m.businessOutingMins || 0;
+        sumPrivateOutingMins += m.privateOutingMins || 0;
 
         if (r.status === 'Urlop wypoczynkowy') vacRegular++;
         else if (r.status === 'Urlop na żądanie') vacOnDemand++;
@@ -1293,6 +1316,8 @@
         after16DaysCount: after16Rows.length,
         sumAfter16Mins,
         sumBefore8Mins,
+        sumBusinessOutingMins,
+        sumPrivateOutingMins,
         after16Rows
       };
     }
@@ -1649,6 +1674,58 @@
               <div class="text-right"><span class="text-[#444746]">Po ${sched.endHour} / Nadg.:</span> <strong class="text-[#0B57D0]">${minsToHHMM(m.after16Mins)} / ${minsToHHMM(m.overtimeOrWeekendMins)}</strong></div>
             </div>
 
+            <div class="p-2.5 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0] space-y-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Wyjście w czasie pracy</label>
+                <select
+                  onchange="updateRowField('${mName}', ${idx}, 'outingType', this.value, true)"
+                  class="w-full py-1.5 px-2.5 rounded-xl bg-white border border-[#C7D4EA] text-xs font-semibold text-[#1F1F1F]"
+                >
+                  <option value="Nie" ${(r.outingType || 'Nie') === 'Nie' ? 'selected' : ''}>Nie</option>
+                  <option value="Wyjście prywatne" ${r.outingType === 'Wyjście prywatne' ? 'selected' : ''}>Wyjście prywatne</option>
+                  <option value="Wyjście służbowe" ${r.outingType === 'Wyjście służbowe' ? 'selected' : ''}>Wyjście służbowe</option>
+                </select>
+              </div>
+              ${(r.outingType && r.outingType !== 'Nie') ? `
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                  <div class="p-2 rounded-xl bg-white border border-[#DCE3F0]">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold text-[#041E49]">Wyjście</span>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="setNowTime('${mName}', ${idx}, 'outingOutTime')" class="px-1.5 py-0.5 rounded bg-[#D3E3FD] text-[#041E49] text-[11px] font-bold">Teraz</button>
+                        <button type="button" onclick="clearTime('${mName}', ${idx}, 'outingOutTime')" class="px-1.5 py-0.5 rounded bg-[#FCE8E6] text-[#C5221F] text-[11px] font-bold">✕</button>
+                      </div>
+                    </div>
+                    <input
+                      type="time"
+                      value="${r.outingOutTime || ''}"
+                      onchange="commitTimeInput('${mName}', ${idx}, 'outingOutTime', this)"
+                      class="w-full px-2 py-1 rounded-lg bg-[#F6F8FC] border border-[#C7D4EA] text-xs font-bold text-[#1F1F1F]"
+                    />
+                  </div>
+                  <div class="p-2 rounded-xl bg-white border border-[#DCE3F0]">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold text-[#041E49]">Wejście</span>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="setNowTime('${mName}', ${idx}, 'outingInTime')" class="px-1.5 py-0.5 rounded bg-[#D3E3FD] text-[#041E49] text-[11px] font-bold">Teraz</button>
+                        <button type="button" onclick="clearTime('${mName}', ${idx}, 'outingInTime')" class="px-1.5 py-0.5 rounded bg-[#FCE8E6] text-[#C5221F] text-[11px] font-bold">✕</button>
+                      </div>
+                    </div>
+                    <input
+                      type="time"
+                      value="${r.outingInTime || ''}"
+                      onchange="commitTimeInput('${mName}', ${idx}, 'outingInTime', this)"
+                      class="w-full px-2 py-1 rounded-lg bg-[#F6F8FC] border border-[#C7D4EA] text-xs font-bold text-[#1F1F1F]"
+                    />
+                  </div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-[#444746] px-0.5">
+                  <span>Czas wyjścia: <strong class="text-[#041E49]">${minsToHHMM(m.outingDurationMins)}</strong></span>
+                  <span>${r.outingType === 'Wyjście prywatne' ? 'Odejmowane od czasu pracy' : 'Nie odejmuje od czasu pracy'}</span>
+                </div>
+              ` : ''}
+            </div>
+
             <div>
               <input
                 type="text"
@@ -1687,7 +1764,9 @@
         [`Dni poniżej normy (< ${sched.normStr}, Praca)`, summary.underNormDaysCount],
         [`Dni po ${sched.endStr} / wcześn. start`, summary.after16DaysCount],
         [`Łączny czas po ${sched.endStr} [hh:mm]`, minsToHHMM(summary.sumAfter16Mins)],
-        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)]
+        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)],
+        ['Suma czasu wyjścia służbowego [hh:mm]', minsToHHMM(summary.sumBusinessOutingMins)],
+        ['Suma czasu wyjścia prywatnego [hh:mm]', minsToHHMM(summary.sumPrivateOutingMins)]
       ];
 
       document.getElementById('monthStatsTbody').innerHTML = statsList.map(([label, val]) => `
@@ -1770,6 +1849,21 @@
             <td class="text-right text-rose-600">${minsToHHMM(m.toMakeUpMins)}</td>
             <td class="text-right text-[#0B57D0]">${minsToHHMM(m.overtimeOrWeekendMins)}</td>
             <td class="text-right">${minsToHHMM(m.after16Mins)}</td>
+            <td>
+              <div class="flex items-center gap-1">
+                <select onchange="updateRowField('${mName}', ${idx}, 'outingType', this.value, true)" class="py-1 px-1.5 rounded border border-[#DCE3F0] bg-white text-xs font-semibold">
+                  <option value="Nie" ${(r.outingType || 'Nie') === 'Nie' ? 'selected' : ''}>Nie</option>
+                  <option value="Wyjście prywatne" ${r.outingType === 'Wyjście prywatne' ? 'selected' : ''}>Wyjście prywatne</option>
+                  <option value="Wyjście służbowe" ${r.outingType === 'Wyjście służbowe' ? 'selected' : ''}>Wyjście służbowe</option>
+                </select>
+                ${(r.outingType && r.outingType !== 'Nie') ? `
+                  <input type="time" value="${r.outingOutTime || ''}" onchange="commitTimeInput('${mName}', ${idx}, 'outingOutTime', this)" title="Wyjście" class="py-1 px-1 rounded border border-[#C7D4EA] bg-white text-xs" />
+                  <span class="text-[10px] text-[#444746]">→</span>
+                  <input type="time" value="${r.outingInTime || ''}" onchange="commitTimeInput('${mName}', ${idx}, 'outingInTime', this)" title="Wejście" class="py-1 px-1 rounded border border-[#C7D4EA] bg-white text-xs" />
+                  <span class="text-[11px] font-bold ${r.outingType === 'Wyjście prywatne' ? 'text-rose-600' : 'text-[#0B57D0]'}">${minsToHHMM(m.outingDurationMins)}</span>
+                ` : ''}
+              </div>
+            </td>
             <td>
               <input type="text" value="${(r.notes || '').replace(/"/g, '&quot;')}" onchange="updateRowField('${mName}', ${idx}, 'notes', this.value, false)" class="w-44 py-1 px-2 rounded border border-[#DCE3F0] bg-white text-xs" />
             </td>
@@ -4356,13 +4450,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.1) ---
-    const APP_VERSION = '1.5.1';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.2) ---
+    const APP_VERSION = '1.5.2';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.5.1';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.1.apk';
+    const TARGET_RELEASE_VERSION = '1.5.2';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.2.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
