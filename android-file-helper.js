@@ -27,13 +27,13 @@ window.AndroidFileHelper = {
     const bytes = bufferOrTypedArray instanceof Uint8Array
       ? bufferOrTypedArray
       : new Uint8Array(bufferOrTypedArray);
-    const chunks = [];
-    const chunkSize = 0x4000;
+    let binary = '';
+    const chunkSize = 0x2000;
     for (let i = 0; i < bytes.length; i += chunkSize) {
-      const sub = bytes.subarray(i, i + chunkSize);
-      chunks.push(String.fromCharCode.apply(null, sub));
+      const sub = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+      binary += String.fromCharCode.apply(null, sub);
     }
-    return btoa(chunks.join(''));
+    return btoa(binary);
   },
 
   base64ToArrayBuffer(base64) {
