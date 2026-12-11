@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.5.2" />
+  <meta name="app-version" content="1.5.3" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -373,8 +373,11 @@
                 <th class="text-right">Na żąd.</th>
                 <th class="text-right">Opieka</th>
                 <th class="text-right">Siła wyż.</th>
+                <th class="text-right">Wolne sob.</th>
                 <th class="text-right">Bezpł.</th>
                 <th class="text-right">L4</th>
+                <th class="text-right">Wyj. służb.</th>
+                <th class="text-right">Wyj. pryw.</th>
               </tr>
             </thead>
             <tbody id="annualMonthsTbody"></tbody>
@@ -705,7 +708,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.2</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.3</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -1273,6 +1276,15 @@
 
         if (m.qualifiesAfter16Report) {
           sumBefore8Mins += m.before8Mins;
+          let autoNote = r.notes ? String(r.notes).trim() : '';
+          if (m.outingType && m.outingType !== 'Nie') {
+            const outRange = (r.outingOutTime || r.outingInTime) ? ` (${r.outingOutTime || '?'}–${r.outingInTime || '?'})` : '';
+            const outDur = m.outingDurationMins > 0 ? ` [${minsToHHMM(m.outingDurationMins)}]` : '';
+            const outingTag = `${m.outingType}${outRange}${outDur}`;
+            if (!autoNote.toLowerCase().includes(m.outingType.toLowerCase())) {
+              autoNote = autoNote ? `${autoNote}; ${outingTag}` : outingTag;
+            }
+          }
           after16Rows.push({
             lp: after16Rows.length + 1,
             dateStr: r.dateStr,
@@ -1282,7 +1294,7 @@
             before8Mins: m.before8Mins,
             after16Mins: m.after16Mins,
             totalExtraMins: m.before8Mins + m.after16Mins,
-            notes: r.notes || ''
+            notes: autoNote
           });
         }
       });
@@ -1400,6 +1412,7 @@
 
       let totWorkDays = 0, totNominal = 0, totWorkRob = 0, totWeekend = 0, totWorked = 0, totMakeUp = 0, totBalance = 0;
       let totVacReg = 0, totVacDemand = 0, totSatHolidayOff = 0, totCare = 0, totForce = 0, totUnpaid = 0, totL4 = 0, totChildL4 = 0;
+      let totBusinessOuting = 0, totPrivateOuting = 0;
 
       const monthsRowsHtml = MONTHS_PL.map((mName) => {
         const s = calcMonthSummary(mName);
@@ -1418,7 +1431,10 @@
         totUnpaid += s.unpaidLeave;
         totL4 += s.sickLeaveL4;
         totChildL4 += s.sickLeaveChildL4;
+        totBusinessOuting += s.sumBusinessOutingMins || 0;
+        totPrivateOuting += s.sumPrivateOutingMins || 0;
 
+        const mL4Total = (s.sickLeaveL4 || 0) + (s.sickLeaveChildL4 || 0);
         const balColor = s.monthBalanceMins >= 0 ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold';
         return `
           <tr onclick="switchTab('${mName}')" class="cursor-pointer hover:bg-blue-50/60">
@@ -1434,8 +1450,11 @@
             <td class="text-right">${s.vacOnDemand}</td>
             <td class="text-right">${s.childCare}</td>
             <td class="text-right">${s.forceMajeure}</td>
+            <td class="text-right">${s.satHolidayOff}</td>
             <td class="text-right">${s.unpaidLeave}</td>
-            <td class="text-right">${s.sickLeaveL4}</td>
+            <td class="text-right">${mL4Total}</td>
+            <td class="text-right text-[#0B57D0]">${minsToHHMM(s.sumBusinessOutingMins || 0)}</td>
+            <td class="text-right text-rose-600">${minsToHHMM(s.sumPrivateOutingMins || 0)}</td>
           </tr>
         `;
       }).join('');
@@ -1504,8 +1523,11 @@
           <td class="text-right">${totVacDemand}</td>
           <td class="text-right">${totCare}</td>
           <td class="text-right">${totForce}</td>
+          <td class="text-right">${totSatHolidayOff}</td>
           <td class="text-right">${totUnpaid}</td>
-          <td class="text-right">${totL4}</td>
+          <td class="text-right">${totL4 + totChildL4}</td>
+          <td class="text-right">${minsToHHMM(totBusinessOuting)}</td>
+          <td class="text-right">${minsToHHMM(totPrivateOuting)}</td>
         </tr>
       `;
       document.getElementById('annualMonthsTbody').innerHTML = monthsRowsHtml + totRowHtml;
@@ -1746,28 +1768,7 @@
       document.getElementById('after16Heading').textContent = `Wykaz dni z pracą po godz. ${sched.endStr} oraz zgłoszonym wcześniejszym startem – ${mName} ${appState.year}`;
       document.getElementById('after16Subheading').textContent = `Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()}`;
 
-      const statsList = [
-        ['Dni robocze w miesiącu', summary.workDaysCount],
-        ['Nominalny czas pracy [hh:mm]', minsToHHMM(summary.nominalMins)],
-        ['Przepracowane w dni robocze [hh:mm]', minsToHHMM(summary.workedWorkdaysMins)],
-        ['Praca w weekendy (dodatkowa) [hh:mm]', minsToHHMM(summary.workedWeekendMins)],
-        ['Łącznie przepracowany czas [hh:mm]', minsToHHMM(summary.totalWorkedMins)],
-        ['Czas do odrobienia w miesiącu [hh:mm]', minsToHHMM(summary.monthToMakeUpMins)],
-        ['Bilans czasu (praca vs nominał) [hh:mm]', minsToHHMM(summary.monthBalanceMins, true)],
-        ['Urlop wypoczynkowy (dni)', summary.vacRegular],
-        ['Urlop na żądanie (dni)', summary.vacOnDemand],
-        ['Opieka nad dzieckiem (dni)', summary.childCare],
-        ['Konieczność wyższa (dni)', summary.forceMajeure],
-        ['Urlop bezpłatny (dni)', summary.unpaidLeave],
-        ['Zwolnienie lekarskie L4 (dni)', summary.sickLeaveL4],
-        [`Dni z pełnym wymiarem (≥ ${sched.normStr})`, summary.fullDaysCount],
-        [`Dni poniżej normy (< ${sched.normStr}, Praca)`, summary.underNormDaysCount],
-        [`Dni po ${sched.endStr} / wcześn. start`, summary.after16DaysCount],
-        [`Łączny czas po ${sched.endStr} [hh:mm]`, minsToHHMM(summary.sumAfter16Mins)],
-        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)],
-        ['Suma czasu wyjścia służbowego [hh:mm]', minsToHHMM(summary.sumBusinessOutingMins)],
-        ['Suma czasu wyjścia prywatnego [hh:mm]', minsToHHMM(summary.sumPrivateOutingMins)]
-      ];
+      const statsList = buildMonthSummaryItems(summary, sched);
 
       document.getElementById('monthStatsTbody').innerHTML = statsList.map(([label, val]) => `
         <tr>
@@ -2553,7 +2554,7 @@
     function applyAnnualSheetVisualFormatting(ws) {
       if (!ws || !ws['!ref']) return;
       const range = XLSX.utils.decode_range(ws['!ref']);
-      const maxCol = Math.max(range.e.c, 14);
+      const maxCol = Math.max(range.e.c, 17);
       if (!ws['!rows']) ws['!rows'] = [];
 
       mergeAndStyleBanner(ws, 0, maxCol, 1, XL_STYLES.title, 26);
@@ -2675,7 +2676,8 @@
         [
           'Miesiąc', 'Dni rob.', 'Nominał [hh:mm]', 'Praca rob. [hh:mm]', 'Weekendy [hh:mm]',
           'Łącznie [hh:mm]', 'Do odrob. [hh:mm]', 'Bilans [hh:mm]',
-          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Bezpł.', 'L4', `Po ${sched.endStr} [hh:mm]`
+          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Wolne za sob.', 'Bezpł.', 'L4 (razem)',
+          `Po ${sched.endStr} [hh:mm]`, 'Wyj. służb. [hh:mm]', 'Wyj. pryw. [hh:mm]'
         ]
       ];
 
@@ -2693,9 +2695,12 @@
           s.vacOnDemand,
           s.childCare,
           s.forceMajeure,
+          s.satHolidayOff,
           s.unpaidLeave,
-          s.sickLeaveL4,
-          minsToHHMM(s.sumAfter16Mins)
+          (s.sickLeaveL4 || 0) + (s.sickLeaveChildL4 || 0),
+          minsToHHMM(s.sumAfter16Mins),
+          minsToHHMM(s.sumBusinessOutingMins || 0),
+          minsToHHMM(s.sumPrivateOutingMins || 0)
         ]);
       });
 
@@ -2712,9 +2717,12 @@
         t.totVacDemand,
         t.totCare,
         t.totForce,
+        t.totSatHolidayOff,
         t.totUnpaid,
-        t.totL4,
-        minsToHHMM(t.totAfter16)
+        t.totL4All,
+        minsToHHMM(t.totAfter16),
+        minsToHHMM(t.totBusinessOuting),
+        minsToHHMM(t.totPrivateOuting)
       ]);
 
       aoa.push([]);
@@ -2728,7 +2736,8 @@
       wsSum['!cols'] = [
         { wch: 36 }, { wch: 10 }, { wch: 16 }, { wch: 17 }, { wch: 17 },
         { wch: 16 }, { wch: 17 }, { wch: 16 }, { wch: 12 }, { wch: 10 },
-        { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 8 }, { wch: 17 }
+        { wch: 10 }, { wch: 11 }, { wch: 14 }, { wch: 10 }, { wch: 11 },
+        { wch: 17 }, { wch: 19 }, { wch: 19 }
       ];
       applyAnnualSheetVisualFormatting(wsSum);
       return wsSum;
@@ -3088,22 +3097,25 @@
       const colWidths = [11, 24, 15, 34, 34, 24, 24, 24, 87];
       let y = 30;
 
-      // Table header row: light blue (#BAE6FD), black bold text
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setFillColor(186, 230, 253);
-      doc.setDrawColor(100, 116, 139);
-      doc.setLineWidth(0.3);
-      let x = startX;
-      headers.forEach((h, i) => {
+      const drawAfter16Header = (posY) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
         doc.setFillColor(186, 230, 253);
-        doc.rect(x, y, colWidths[i], 7, 'F');
-        doc.rect(x, y, colWidths[i], 7, 'S');
-        doc.setTextColor(0, 0, 0);
-        doc.text(String(h || ''), x + 1.5, y + 4.6);
-        x += colWidths[i];
-      });
-      y += 7;
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.3);
+        let hx = startX;
+        headers.forEach((h, i) => {
+          doc.setFillColor(186, 230, 253);
+          doc.rect(hx, posY, colWidths[i], 7, 'F');
+          doc.rect(hx, posY, colWidths[i], 7, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(String(h || ''), hx + 1.5, posY + 4.6);
+          hx += colWidths[i];
+        });
+        return posY + 7;
+      };
+
+      y = drawAfter16Header(y);
 
       const dataRows = summary.after16Rows.length === 0
         ? [['-', 'Brak wpisow w wybranym miesiacu', '', '', '', '', '', '', '']]
@@ -3132,15 +3144,24 @@
       ]);
 
       dataRows.forEach((r, rIdx) => {
-        if (y > 192) {
-          doc.addPage();
-          y = 14;
-        }
         const isTotal = rIdx === dataRows.length - 1;
         const isEmpty = summary.after16Rows.length === 0 && rIdx === 0;
         doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
         doc.setFontSize(isTotal ? 8.2 : 8);
-        x = startX;
+
+        const noteText = String(r[8] || '');
+        const noteLines = noteText ? doc.splitTextToSize(noteText, colWidths[8] - 3) : [''];
+        const lineCount = Math.max(1, noteLines.length);
+        const rowH = Math.max(6.5, lineCount * 3.8 + 2.7);
+
+        if (y + rowH > 198) {
+          doc.addPage();
+          y = drawAfter16Header(12);
+          doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
+          doc.setFontSize(isTotal ? 8.2 : 8);
+        }
+
+        let x = startX;
         r.forEach((cell, cIdx) => {
           let fillRgb = [255, 255, 255];
           if (isTotal) {
@@ -3158,13 +3179,17 @@
             }
           }
           doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
-          doc.rect(x, y, colWidths[cIdx], 6.5, 'F');
-          doc.rect(x, y, colWidths[cIdx], 6.5, 'S');
+          doc.rect(x, y, colWidths[cIdx], rowH, 'F');
+          doc.rect(x, y, colWidths[cIdx], rowH, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.text(String(cell || '').slice(0, 46), x + 1.5, y + 4.4);
+          if (cIdx === 8) {
+            doc.text(noteLines, x + 1.5, y + 4.3);
+          } else {
+            doc.text(String(cell || ''), x + 1.5, y + 4.3);
+          }
           x += colWidths[cIdx];
         });
-        y += 6.5;
+        y += rowH;
       });
 
       doc.setFont('helvetica', 'normal');
@@ -3297,6 +3322,7 @@
       let totWorkDays = 0, totNominal = 0, totWorkRob = 0, totWeekend = 0, totWorked = 0, totMakeUp = 0, totBalance = 0;
       let totVacReg = 0, totVacDemand = 0, totSatHolidayOff = 0, totCare = 0, totForce = 0, totUnpaid = 0, totL4 = 0, totChildL4 = 0;
       let totAfter16 = 0, totBefore8 = 0, totAfter16Days = 0;
+      let totBusinessOuting = 0, totPrivateOuting = 0;
 
       const perMonth = MONTHS_PL.map((mName) => {
         const s = calcMonthSummary(mName);
@@ -3318,10 +3344,13 @@
         totAfter16 += s.sumAfter16Mins;
         totBefore8 += s.sumBefore8Mins;
         totAfter16Days += s.after16DaysCount;
+        totBusinessOuting += s.sumBusinessOutingMins || 0;
+        totPrivateOuting += s.sumPrivateOutingMins || 0;
         return { mName, s };
       });
 
       const totVacAll = totVacReg + totVacDemand;
+      const totL4All = totL4 + totChildL4;
       const satHolidays = getSaturdayHolidaysInfo(appState.year);
       const satPool = satHolidays.length;
       const satNote = satPool > 0
@@ -3336,7 +3365,7 @@
         ['Opieka nad dzieckiem (art. 188 KP)', 2, totCare, 2 - totCare, '2 dni w roku kalendarzowym'],
         ['Konieczność wyższa (siła wyższa)', 2, totForce, 2 - totForce, '2 dni w roku kalendarzowym (art. 148¹ KP)'],
         ['Urlop bezpłatny', '-', totUnpaid, '-', 'Nie pomniejsza puli wypoczynkowej'],
-        ['Zwolnienie lekarskie (L4)', '-', totL4 + totChildL4, '-', 'Zliczane na podstawie wpisów L4 (w tym L4 na dziecko)'],
+        ['Zwolnienie lekarskie (L4)', '-', totL4All, '-', 'Zliczane na podstawie wpisów L4 (w tym L4 na dziecko)'],
         ['  • w tym: zwolnienie lekarskie (L4 na dziecko)', '-', totChildL4, '-', 'Zliczane na podstawie wpisów L4 na dziecko']
       ];
 
@@ -3345,10 +3374,47 @@
         leaveRows,
         totals: {
           totWorkDays, totNominal, totWorkRob, totWeekend, totWorked, totMakeUp, totBalance,
-          totVacReg, totVacDemand, totCare, totForce, totUnpaid, totL4, totChildL4,
-          totAfter16, totBefore8, totAfter16Days
+          totVacReg, totVacDemand, totSatHolidayOff, totCare, totForce, totUnpaid, totL4, totChildL4, totL4All,
+          totAfter16, totBefore8, totAfter16Days, totBusinessOuting, totPrivateOuting
         }
       };
+    }
+
+    function buildMonthSummaryItems(summary, sched) {
+      return [
+        ['Dni robocze w miesiącu', summary.workDaysCount],
+        ['Nominalny czas pracy [hh:mm]', minsToHHMM(summary.nominalMins)],
+        ['Przepracowane w dni robocze [hh:mm]', minsToHHMM(summary.workedWorkdaysMins)],
+        ['Praca w weekendy (dodatkowa) [hh:mm]', minsToHHMM(summary.workedWeekendMins)],
+        ['Łącznie przepracowany czas [hh:mm]', minsToHHMM(summary.totalWorkedMins)],
+        ['Czas do odrobienia w miesiącu [hh:mm]', minsToHHMM(summary.monthToMakeUpMins)],
+        ['Bilans czasu (praca vs nominał) [hh:mm]', minsToHHMM(summary.monthBalanceMins, true)],
+        ['Urlop wypoczynkowy (dni)', summary.vacRegular],
+        ['Urlop na żądanie (dni)', summary.vacOnDemand],
+        ['Dzień wolny za święto w sobotę (dni)', summary.satHolidayOff],
+        ['Opieka nad dzieckiem (dni)', summary.childCare],
+        ['Konieczność wyższa (dni)', summary.forceMajeure],
+        ['Urlop bezpłatny (dni)', summary.unpaidLeave],
+        ['Zwolnienie lekarskie L4 (dni)', summary.sickLeaveL4],
+        ['Zwolnienie lekarskie L4 na dziecko (dni)', summary.sickLeaveChildL4],
+        [`Dni z pełnym wymiarem (≥ ${sched.normStr})`, summary.fullDaysCount],
+        [`Dni poniżej normy (< ${sched.normStr}, Praca)`, summary.underNormDaysCount],
+        [`Dni po ${sched.endStr} / wcześn. start`, summary.after16DaysCount],
+        [`Łączny czas po ${sched.endStr} [hh:mm]`, minsToHHMM(summary.sumAfter16Mins)],
+        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)],
+        ['Suma czasu wyjścia służbowego [hh:mm]', minsToHHMM(summary.sumBusinessOutingMins || 0)],
+        ['Suma czasu wyjścia prywatnego [hh:mm]', minsToHHMM(summary.sumPrivateOutingMins || 0)]
+      ];
+    }
+
+    function formatOutingLabel(r, m, shortMode = false) {
+      if (!m || !m.outingType || m.outingType === 'Nie') return shortMode ? '-' : '';
+      const prefix = shortMode
+        ? (m.outingType === 'Wyjście służbowe' ? 'Sluzb.' : 'Pryw.')
+        : m.outingType;
+      const range = (r.outingOutTime || r.outingInTime) ? ` ${r.outingOutTime || '?'}–${r.outingInTime || '?'}` : '';
+      const dur = m.outingDurationMins > 0 ? ` (${minsToHHMM(m.outingDurationMins)})` : '';
+      return `${prefix}${range}${dur}`;
     }
 
     async function exportMonthReportExcel() {
@@ -3360,7 +3426,7 @@
 
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: Szczegółowy wykaz dni miesiąca (pełne dane A-O)
+      // Sheet 1: Szczegółowy wykaz dni miesiąca (pełne dane wraz z wyjściami w czasie pracy)
       const detailAoa = [
         [`RAPORT MIESIĘCZNY – ${mName.toUpperCase()} ${appState.year}`],
         [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Plik źródłowy: ${appState.fileName} • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}`],
@@ -3370,7 +3436,7 @@
           'Wejście (wpisz)', 'Wyjście (wpisz)', `Start po reg. ${sched.startStr}`,
           colLabels.inLabel, colLabels.outLabel,
           'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]', 'Weekend / Nadgodziny [hh:mm]',
-          `Czas po ${sched.endStr} [hh:mm]`, 'Uwagi'
+          `Czas po ${sched.endStr} [hh:mm]`, 'Wyjście w czasie pracy', 'Uwagi'
         ]
       ];
 
@@ -3391,9 +3457,14 @@
           minsToHHMM(m.toMakeUpMins),
           minsToHHMM(m.overtimeOrWeekendMins),
           minsToHHMM(m.after16Mins),
+          formatOutingLabel(r, m, false),
           r.notes || ''
         ]);
       });
+
+      const totalOutingSummaryStr = (summary.sumBusinessOutingMins > 0 || summary.sumPrivateOutingMins > 0)
+        ? `Służb.: ${minsToHHMM(summary.sumBusinessOutingMins)} | Pryw.: ${minsToHHMM(summary.sumPrivateOutingMins)}`
+        : '';
 
       detailAoa.push([
         'SUMA', '', '', '', '', '', '', '', '', '',
@@ -3401,6 +3472,7 @@
         minsToHHMM(summary.sumColL),
         minsToHHMM(summary.sumColM),
         minsToHHMM(summary.sumAfter16Mins),
+        totalOutingSummaryStr,
         ''
       ]);
 
@@ -3410,7 +3482,7 @@
         [
           { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 26 }, { wch: 15 },
           { wch: 14 }, { wch: 14 }, { wch: 15 }, { wch: 21 }, { wch: 21 },
-          { wch: 16 }, { wch: 17 }, { wch: 21 }, { wch: 17 }, { wch: 34 }
+          { wch: 16 }, { wch: 17 }, { wch: 21 }, { wch: 17 }, { wch: 30 }, { wch: 34 }
         ],
         [10, 11, 12, 13],
         true
@@ -3420,7 +3492,7 @@
         const m = calcDayMetrics(r);
         if (r.dayType === 'Święto' || r.dayType === 'Weekend') {
           const bg = r.dayType === 'Święto' ? 'FFE4E6' : 'F1F5F9';
-          for (let c = 0; c <= 14; c++) {
+          for (let c = 0; c <= 15; c++) {
             styleExcelCell(wsDetail, XLSX.utils.encode_cell({ r: rNum - 1, c }), {
               fill: { patternType: 'solid', fgColor: { rgb: bg } }
             });
@@ -3437,35 +3509,27 @@
             font: { bold: true, color: { rgb: '991B1B' } }
           });
         }
+        if (m.outingType === 'Wyjście służbowe') {
+          styleExcelCell(wsDetail, XLSX.utils.encode_cell({ r: rNum - 1, c: 14 }), {
+            font: { bold: true, color: { rgb: '0B57D0' } }
+          });
+        } else if (m.outingType === 'Wyjście prywatne') {
+          styleExcelCell(wsDetail, XLSX.utils.encode_cell({ r: rNum - 1, c: 14 }), {
+            font: { bold: true, color: { rgb: 'DC2626' } }
+          });
+        }
       });
       XLSX.utils.book_append_sheet(wb, wsDetail, `Ewidencja_${mName}`);
 
-      // Sheet 2: Podsumowanie miesiąca
+      // Sheet 2: Podsumowanie miesiąca (pełna lista wskaźników wraz z wyjściami, L4 na dziecko i wolnym za sobotę)
       const sumAoa = [
         [`PODSUMOWANIE MIESIĄCA – ${mName.toUpperCase()} ${appState.year}`],
         [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}${getRoundingShortSummary()}`],
         ['Wskaźnik', 'Wartość'],
-        ['Dni robocze w miesiącu', summary.workDaysCount],
-        ['Nominalny czas pracy [hh:mm]', minsToHHMM(summary.nominalMins)],
-        ['Przepracowane w dni robocze [hh:mm]', minsToHHMM(summary.workedWorkdaysMins)],
-        ['Praca w weekendy (dodatkowa) [hh:mm]', minsToHHMM(summary.workedWeekendMins)],
-        ['Łącznie przepracowany czas [hh:mm]', minsToHHMM(summary.totalWorkedMins)],
-        ['Czas do odrobienia w miesiącu [hh:mm]', minsToHHMM(summary.monthToMakeUpMins)],
-        ['Bilans czasu (praca vs nominał) [hh:mm]', minsToHHMM(summary.monthBalanceMins, true)],
-        ['Urlop wypoczynkowy (dni)', summary.vacRegular],
-        ['Urlop na żądanie (dni)', summary.vacOnDemand],
-        ['Opieka nad dzieckiem (dni)', summary.childCare],
-        ['Konieczność wyższa (dni)', summary.forceMajeure],
-        ['Urlop bezpłatny (dni)', summary.unpaidLeave],
-        ['Zwolnienie lekarskie L4 (dni)', summary.sickLeaveL4],
-        [`Dni z pełnym wymiarem (≥ ${sched.normStr})`, summary.fullDaysCount],
-        [`Dni poniżej normy (< ${sched.normStr}, Praca)`, summary.underNormDaysCount],
-        [`Dni po ${sched.endStr} / wcześn. start`, summary.after16DaysCount],
-        [`Łączny czas po ${sched.endStr} [hh:mm]`, minsToHHMM(summary.sumAfter16Mins)],
-        [`Czas wcześn. startu (przed ${sched.startStr})`, minsToHHMM(summary.sumBefore8Mins)]
+        ...buildMonthSummaryItems(summary, sched)
       ];
       const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
-      applyStyledTableSheet(wsSum, [{ wch: 44 }, { wch: 22 }], [1], false);
+      applyStyledTableSheet(wsSum, [{ wch: 46 }, { wch: 22 }], [1], false);
       XLSX.utils.book_append_sheet(wb, wsSum, 'Podsumowanie');
 
       const safeMonth = stripPlDiacritics(mName);
@@ -3500,13 +3564,14 @@
       );
       doc.text(monthInfo, startX + 2.5, 23.8, { maxWidth: 272 });
 
-      const headers = ['Data', 'Dzien', 'Typ', 'Status', 'Wcz.', 'Wej.', 'Wyj.', 'Ef.Wej.', 'Ef.Wyj.', 'Czas', 'Do odr.', 'Week/Nadg', `Po ${sched.endHour}`, 'Uwagi'];
-      const colW = [22, 11, 16, 34, 10, 13, 13, 14, 14, 15, 15, 18, 14, 68];
+      // Total width = 277 mm (15 columns)
+      const headers = ['Data', 'Dzien', 'Typ', 'Status', 'Wcz.', 'Wej.', 'Wyj.', 'Ef.Wej.', 'Ef.Wyj.', 'Czas', 'Do odr.', 'Week/Nadg', `Po ${sched.endHour}`, 'Wyjscie w pracy', 'Uwagi'];
+      const colW = [20, 10, 14, 30, 9, 12, 12, 13, 13, 14, 14, 16, 13, 35, 52];
       let y = 27;
 
       const drawHeader = (posY) => {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.4);
+        doc.setFontSize(7.1);
         doc.setFillColor(186, 230, 253);
         doc.setTextColor(0, 0, 0);
         let hx = startX;
@@ -3522,7 +3587,7 @@
 
       const safeRows = Array.isArray(rows) ? rows : [];
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.2);
+      doc.setFontSize(6.9);
       doc.setTextColor(0, 0, 0);
 
       for (let idx = 0; idx < safeRows.length; idx++) {
@@ -3530,7 +3595,7 @@
           doc.addPage();
           y = drawHeader(10);
           doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.2);
+          doc.setFontSize(6.9);
           doc.setTextColor(0, 0, 0);
         }
         const r = safeRows[idx];
@@ -3555,6 +3620,7 @@
           minsToHHMM(m.toMakeUpMins),
           minsToHHMM(m.overtimeOrWeekendMins),
           minsToHHMM(m.after16Mins),
+          stripPlDiacritics(formatOutingLabel(r, m, true)),
           stripPlDiacritics(r.notes || '')
         ];
 
@@ -3564,30 +3630,38 @@
           if (cIdx === 9 && m.workMins > 0 && !isHoliday && !isWeekend) bg = [236, 253, 245];
           else if (cIdx === 10 && hasMakeUp) bg = [254, 243, 199];
           else if ((cIdx === 11 || cIdx === 12) && hasExtra) bg = [239, 246, 255];
+          else if (cIdx === 13 && m.outingType && m.outingType !== 'Nie') {
+            bg = m.outingType === 'Wyjście służbowe' ? [239, 246, 255] : [254, 226, 226];
+          }
 
           doc.setFillColor(bg[0], bg[1], bg[2]);
-          doc.rect(x, y, colW[cIdx], 5.3, 'FD');
-          doc.text(String(vals[cIdx] || '').slice(0, cIdx === 13 ? 44 : 18), x + 1, y + 3.7);
+          doc.rect(x, y, colW[cIdx], 5.1, 'FD');
+          const maxChars = cIdx === 14 ? 34 : (cIdx === 13 ? 23 : 16);
+          doc.text(String(vals[cIdx] || '').slice(0, maxChars), x + 1, y + 3.6);
           x += colW[cIdx];
         }
-        y += 5.3;
+        y += 5.1;
       }
 
       if (y > 192) {
         doc.addPage();
         y = 12;
       }
+      const sumOutShort = (summary.sumBusinessOutingMins > 0 || summary.sumPrivateOutingMins > 0)
+        ? `Sl:${minsToHHMM(summary.sumBusinessOutingMins)} Pr:${minsToHHMM(summary.sumPrivateOutingMins)}`
+        : '-';
       const sumVals = [
         'SUMA', '', '', '', '', '', '', '', '',
         minsToHHMM(summary.totalWorkedMins),
         minsToHHMM(summary.sumColL),
         minsToHHMM(summary.sumColM),
         minsToHHMM(summary.sumAfter16Mins),
+        sumOutShort,
         ''
       ];
       let x = startX;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(7.1);
       doc.setTextColor(0, 0, 0);
       for (let cIdx = 0; cIdx < sumVals.length; cIdx++) {
         let bg = [219, 234, 254];
@@ -3596,9 +3670,86 @@
         else if ((cIdx === 11 || cIdx === 12) && (summary.sumColM > 0 || summary.sumAfter16Mins > 0)) bg = [219, 234, 254];
 
         doc.setFillColor(bg[0], bg[1], bg[2]);
-        doc.rect(x, y, colW[cIdx], 6, 'FD');
-        doc.text(String(sumVals[cIdx] || ''), x + 1, y + 4);
+        doc.rect(x, y, colW[cIdx], 5.8, 'FD');
+        doc.text(String(sumVals[cIdx] || ''), x + 1, y + 3.9);
         x += colW[cIdx];
+      }
+      y += 9.5;
+
+      // Full Month Summary Table (2-column grid of indicator/value pairs to fit cleanly on page 2)
+      const summaryItems = buildMonthSummaryItems(summary, sched);
+      const halfCount = Math.ceil(summaryItems.length / 2);
+      const neededSummaryH = 7 + 5.8 + halfCount * 5.4;
+      if (y + neededSummaryH > 198) {
+        doc.addPage();
+        y = 12;
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.rect(startX, y, 277, 6.5, 'FD');
+      doc.setTextColor(0, 0, 0);
+      doc.text(stripPlDiacritics(`PODSUMOWANIE MIESIACA - ${String(mName || '').toUpperCase()} ${appState.year}`), startX + 2, y + 4.4);
+      y += 6.5;
+
+      const sWidths = [98, 38, 5, 98, 38];
+      const drawSummarySubHeaders = (posY) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(0, 0, 0);
+        doc.setFillColor(219, 234, 254);
+        doc.rect(startX, posY, sWidths[0], 5.6, 'FD');
+        doc.rect(startX + sWidths[0], posY, sWidths[1], 5.6, 'FD');
+        doc.text('Wskaznik', startX + 1.5, posY + 3.9);
+        doc.text('Wartosc', startX + sWidths[0] + 1.5, posY + 3.9);
+
+        const rightStartX = startX + sWidths[0] + sWidths[1] + sWidths[2];
+        doc.setFillColor(219, 234, 254);
+        doc.rect(rightStartX, posY, sWidths[3], 5.6, 'FD');
+        doc.rect(rightStartX + sWidths[3], posY, sWidths[4], 5.6, 'FD');
+        doc.text('Wskaznik', rightStartX + 1.5, posY + 3.9);
+        doc.text('Wartosc', rightStartX + sWidths[3] + 1.5, posY + 3.9);
+        return posY + 5.6;
+      };
+
+      y = drawSummarySubHeaders(y);
+
+      for (let rIdx = 0; rIdx < halfCount; rIdx++) {
+        if (y + 5.4 > 198) {
+          doc.addPage();
+          y = drawSummarySubHeaders(12);
+        }
+        const leftPair = summaryItems[rIdx];
+        const rightPair = summaryItems[rIdx + halfCount];
+        const zebra = rIdx % 2 === 1;
+        const rowFill = zebra ? [248, 250, 252] : [255, 255, 255];
+
+        doc.setFillColor(rowFill[0], rowFill[1], rowFill[2]);
+        doc.rect(startX, y, sWidths[0], 5.4, 'FD');
+        doc.setFillColor(239, 246, 255);
+        doc.rect(startX + sWidths[0], y, sWidths[1], 5.4, 'FD');
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.4);
+        doc.setTextColor(0, 0, 0);
+        doc.text(stripPlDiacritics(String(leftPair[0] || '')), startX + 1.5, y + 3.8);
+        doc.setFont('helvetica', 'bold');
+        doc.text(stripPlDiacritics(String(leftPair[1] ?? '')), startX + sWidths[0] + 1.5, y + 3.8);
+
+        if (rightPair) {
+          const rightStartX = startX + sWidths[0] + sWidths[1] + sWidths[2];
+          doc.setFillColor(rowFill[0], rowFill[1], rowFill[2]);
+          doc.rect(rightStartX, y, sWidths[3], 5.4, 'FD');
+          doc.setFillColor(239, 246, 255);
+          doc.rect(rightStartX + sWidths[3], y, sWidths[4], 5.4, 'FD');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.4);
+          doc.text(stripPlDiacritics(String(rightPair[0] || '')), rightStartX + 1.5, y + 3.8);
+          doc.setFont('helvetica', 'bold');
+          doc.text(stripPlDiacritics(String(rightPair[1] ?? '')), rightStartX + sWidths[3] + 1.5, y + 3.8);
+        }
+        y += 5.4;
       }
 
       doc.setFont('helvetica', 'normal');
@@ -3629,6 +3780,7 @@
       const daysHtml = rows.map((r) => {
         const m = calcDayMetrics(r);
         const bg = r.dayType === 'Święto' ? '#FFF1F2' : (r.dayType === 'Weekend' ? '#F8FAFC' : '#FFFFFF');
+        const outColor = m.outingType === 'Wyjście służbowe' ? '#0B57D0' : (m.outingType === 'Wyjście prywatne' ? '#DC2626' : '#111827');
         return `
           <tr style="background:${bg};">
             <td style="border:1px solid #cbd5e1;padding:4px 5px;font-weight:bold;">${r.dateStr}</td>
@@ -3644,10 +3796,31 @@
             <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.toMakeUpMins)}</td>
             <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.overtimeOrWeekendMins)}</td>
             <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(m.after16Mins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;color:${outColor};font-weight:${m.outingType && m.outingType !== 'Nie' ? 'bold' : 'normal'};">${formatOutingLabel(r, m, false) || '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:4px 5px;">${r.notes || ''}</td>
           </tr>
         `;
       }).join('');
+
+      const summaryItems = buildMonthSummaryItems(summary, sched);
+      const halfCount = Math.ceil(summaryItems.length / 2);
+      const summaryRowsHtml = Array.from({ length: halfCount }, (_, i) => {
+        const left = summaryItems[i];
+        const right = summaryItems[i + halfCount];
+        return `
+          <tr>
+            <td style="border:1px solid #cbd5e1;padding:4px 6px;">${left[0]}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;font-weight:bold;background:#F8FAFC;">${left[1]}</td>
+            <td style="width:14px;border:none;"></td>
+            <td style="border:1px solid #cbd5e1;padding:4px 6px;">${right ? right[0] : ''}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;font-weight:bold;background:#F8FAFC;">${right ? right[1] : ''}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const sumOutHtml = (summary.sumBusinessOutingMins > 0 || summary.sumPrivateOutingMins > 0)
+        ? `Służb.: ${minsToHHMM(summary.sumBusinessOutingMins)} • Pryw.: ${minsToHHMM(summary.sumPrivateOutingMins)}`
+        : '-';
 
       const host = document.createElement('div');
       host.style.position = 'fixed';
@@ -3668,7 +3841,7 @@
       wrapper.innerHTML = `
         <h2 style="font-size:15px;margin:0 0 4px 0;color:#0B57D0;">RAPORT MIESIĘCZNY – ${mName.toUpperCase()} ${appState.year}</h2>
         <p style="font-size:11px;margin:0 0 10px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}Start ${sched.startStr} • Norma ${sched.normStr} • ${getRoundingShortSummary()} • Praca: <strong>${minsToHHMM(summary.totalWorkedMins)}</strong> / ${minsToHHMM(summary.nominalMins)} • Do odrob.: <strong>${minsToHHMM(summary.monthToMakeUpMins)}</strong> • Bilans: <strong>${minsToHHMM(summary.monthBalanceMins, true)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+        <table style="width:100%;border-collapse:collapse;font-size:9.5px;background:#FFFFFF;margin-bottom:14px;">
           <thead>
             <tr style="background:#EDF2FA;color:#041E49;">
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Data</th>
@@ -3684,6 +3857,7 @@
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Do odr.</th>
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Week./Nadg.</th>
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Po ${sched.endStr}</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Wyjście w czasie pracy</th>
               <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Uwagi</th>
             </tr>
           </thead>
@@ -3696,10 +3870,28 @@
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumColL)}</td>
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumColM)}</td>
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(summary.sumAfter16Mins)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;">${sumOutHtml}</td>
               <td style="border:1px solid #cbd5e1;padding:5px;"></td>
             </tr>
           </tbody>
         </table>
+        <div style="page-break-inside:avoid;">
+          <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Podsumowanie miesiąca – ${mName} ${appState.year}</h3>
+          <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+            <thead>
+              <tr style="background:#EDF2FA;color:#041E49;">
+                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;width:36%;">Wskaźnik</th>
+                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;width:13%;">Wartość</th>
+                <th style="width:14px;border:none;background:#FFFFFF;"></th>
+                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;width:36%;">Wskaźnik</th>
+                <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:right;width:13%;">Wartość</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${summaryRowsHtml}
+            </tbody>
+          </table>
+        </div>
       `;
 
       host.appendChild(wrapper);
@@ -3745,12 +3937,13 @@
 
       const monthsAoa = [
         [`RAPORT CAŁOROCZNY – ZESTAWIENIE MIESIĘCZNE (${appState.year})`],
-        [`Plik źródłowy: ${appState.fileName} • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}`],
+        [`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' • ' : ''}Plik źródłowy: ${appState.fileName} • Start ${sched.startStr}, Norma ${sched.normStr} • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}`],
         [],
         [
           'Miesiąc', 'Dni rob.', 'Nominał [hh:mm]', 'Praca rob. [hh:mm]', 'Weekendy [hh:mm]',
           'Łącznie [hh:mm]', 'Do odrob. [hh:mm]', 'Bilans [hh:mm]',
-          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Bezpł.', 'L4', `Po ${sched.endStr} [hh:mm]`
+          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Wolne za sob.', 'Bezpł.', 'L4 (razem)',
+          `Po ${sched.endStr} [hh:mm]`, 'Wyj. służb. [hh:mm]', 'Wyj. pryw. [hh:mm]'
         ]
       ];
 
@@ -3768,9 +3961,12 @@
           s.vacOnDemand,
           s.childCare,
           s.forceMajeure,
+          s.satHolidayOff,
           s.unpaidLeave,
-          s.sickLeaveL4,
-          minsToHHMM(s.sumAfter16Mins)
+          (s.sickLeaveL4 || 0) + (s.sickLeaveChildL4 || 0),
+          minsToHHMM(s.sumAfter16Mins),
+          minsToHHMM(s.sumBusinessOutingMins || 0),
+          minsToHHMM(s.sumPrivateOutingMins || 0)
         ]);
       });
 
@@ -3787,9 +3983,12 @@
         t.totVacDemand,
         t.totCare,
         t.totForce,
+        t.totSatHolidayOff,
         t.totUnpaid,
-        t.totL4,
-        minsToHHMM(t.totAfter16)
+        t.totL4All,
+        minsToHHMM(t.totAfter16),
+        minsToHHMM(t.totBusinessOuting),
+        minsToHHMM(t.totPrivateOuting)
       ]);
 
       const wsMonths = XLSX.utils.aoa_to_sheet(monthsAoa);
@@ -3798,9 +3997,10 @@
         [
           { wch: 16 }, { wch: 10 }, { wch: 16 }, { wch: 17 }, { wch: 17 },
           { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 10 },
-          { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 8 }, { wch: 17 }
+          { wch: 10 }, { wch: 11 }, { wch: 14 }, { wch: 10 }, { wch: 11 },
+          { wch: 17 }, { wch: 19 }, { wch: 19 }
         ],
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
         true
       );
       XLSX.utils.book_append_sheet(wb, wsMonths, `Zestawienie_${appState.year}`);
@@ -3833,58 +4033,61 @@
       const startX = 10;
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
+      doc.setFontSize(11.5);
       doc.setFillColor(186, 230, 253);
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.3);
-      doc.rect(startX, 8, 277, 11.5, 'F');
-      doc.rect(startX, 8, 277, 11.5, 'S');
+      doc.rect(startX, 8, 277, 10.5, 'F');
+      doc.rect(startX, 8, 277, 10.5, 'S');
       doc.setTextColor(0, 0, 0);
-      doc.text(stripPlDiacritics(`RAPORT CALOROCZNY - ROK ${appState.year}`), startX + 2.5, 15);
+      doc.text(stripPlDiacritics(`RAPORT CALOROCZNY - ROK ${appState.year}`), startX + 2.5, 14.5);
 
-      setPdfArialFont(doc, 'normal', 6.5);
+      setPdfArialFont(doc, 'normal', 6.4);
       doc.setFillColor(248, 250, 252);
-      doc.rect(startX, 20, 277, 6, 'F');
-      doc.rect(startX, 20, 277, 6, 'S');
+      doc.rect(startX, 19, 277, 5.5, 'F');
+      doc.rect(startX, 19, 277, 5.5, 'S');
       doc.setTextColor(0, 0, 0);
       doc.text(
-        stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Nominal: ${minsToHHMM(t.totNominal)} | Praca: ${minsToHHMM(t.totWorked)} | Do odrob.: ${minsToHHMM(t.totMakeUp)} | Bilans: ${minsToHHMM(t.totBalance, true)}`),
+        stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Nominal: ${minsToHHMM(t.totNominal)} | Praca: ${minsToHHMM(t.totWorked)} | Do odrob.: ${minsToHHMM(t.totMakeUp)} | Bilans: ${minsToHHMM(t.totBalance, true)} | Wyj. sluzb.: ${minsToHHMM(t.totBusinessOuting)} | Wyj. pryw.: ${minsToHHMM(t.totPrivateOuting)}`),
         startX + 2.5,
-        24,
+        22.7,
         { maxWidth: 272 }
       );
 
-      const headers = ['Miesiac', 'Dni', 'Nominal', 'Praca rob.', 'Weekendy', 'Lacznie', 'Do odr.', 'Bilans', 'Wyp.', 'Zad.', 'Opieka', 'Sila', 'Bezpl.', 'L4'];
-      const colW = [27, 11, 21, 23, 21, 22, 21, 22, 13, 12, 15, 12, 14, 10];
-      let y = 27.5;
+      // 17 columns totaling 277 mm
+      const headers = ['Miesiac', 'Dni', 'Nominal', 'Praca rob.', 'Weekendy', 'Lacznie', 'Do odr.', 'Bilans', 'Wyp.', 'Zad.', 'Opieka', 'Sila', 'Sob.', 'Bezpl.', 'L4', 'Wyj.sl.', 'Wyj.pr.'];
+      const colW = [24, 9, 18, 19, 18, 19, 18, 19, 11, 10, 13, 10, 10, 12, 11, 18, 18];
+      let y = 26;
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.6);
+      doc.setFontSize(7.0);
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.25);
       let x = startX;
       headers.forEach((h, i) => {
         doc.setFillColor(186, 230, 253);
-        doc.rect(x, y, colW[i], 6.5, 'F');
-        doc.rect(x, y, colW[i], 6.5, 'S');
+        doc.rect(x, y, colW[i], 6, 'F');
+        doc.rect(x, y, colW[i], 6, 'S');
         doc.setTextColor(0, 0, 0);
-        doc.text(String(h || ''), x + 1.2, y + 4.3);
+        doc.text(String(h || ''), x + 1, y + 4);
         x += colW[i];
       });
-      y += 6.5;
+      y += 6;
 
       doc.setFont('helvetica', 'normal');
       data.perMonth.forEach(({ mName, s }, idx) => {
+        const mL4Total = (s.sickLeaveL4 || 0) + (s.sickLeaveChildL4 || 0);
         const vals = [
           stripPlDiacritics(mName), String(s.workDaysCount), minsToHHMM(s.nominalMins),
           minsToHHMM(s.workedWorkdaysMins), minsToHHMM(s.workedWeekendMins), minsToHHMM(s.totalWorkedMins),
           minsToHHMM(s.monthToMakeUpMins), minsToHHMM(s.monthBalanceMins, true),
           String(s.vacRegular), String(s.vacOnDemand), String(s.childCare),
-          String(s.forceMajeure), String(s.unpaidLeave), String(s.sickLeaveL4)
+          String(s.forceMajeure), String(s.satHolidayOff), String(s.unpaidLeave), String(mL4Total),
+          minsToHHMM(s.sumBusinessOutingMins || 0), minsToHHMM(s.sumPrivateOutingMins || 0)
         ];
         const zebra = idx % 2 === 1;
         x = startX;
-        doc.setFontSize(7.5);
+        doc.setFontSize(7.0);
         vals.forEach((v, cIdx) => {
           let fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
           if (cIdx === 5) {
@@ -3899,13 +4102,13 @@
             }
           }
           doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
-          doc.rect(x, y, colW[cIdx], 6, 'F');
-          doc.rect(x, y, colW[cIdx], 6, 'S');
+          doc.rect(x, y, colW[cIdx], 5.3, 'F');
+          doc.rect(x, y, colW[cIdx], 5.3, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.text(String(v || ''), x + 1.2, y + 4.1);
+          doc.text(String(v || ''), x + 1, y + 3.7);
           x += colW[cIdx];
         });
-        y += 6;
+        y += 5.3;
       });
 
       const totVals = [
@@ -3913,11 +4116,12 @@
         minsToHHMM(t.totWorkRob), minsToHHMM(t.totWeekend), minsToHHMM(t.totWorked),
         minsToHHMM(t.totMakeUp), minsToHHMM(t.totBalance, true),
         String(t.totVacReg), String(t.totVacDemand), String(t.totCare),
-        String(t.totForce), String(t.totUnpaid), String(t.totL4)
+        String(t.totForce), String(t.totSatHolidayOff), String(t.totUnpaid), String(t.totL4All),
+        minsToHHMM(t.totBusinessOuting), minsToHHMM(t.totPrivateOuting)
       ];
       x = startX;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.7);
+      doc.setFontSize(7.1);
       totVals.forEach((v, cIdx) => {
         if (cIdx === 5) {
           doc.setFillColor(220, 252, 231);
@@ -3926,44 +4130,59 @@
         } else {
           doc.setFillColor(219, 234, 254);
         }
-        doc.rect(x, y, colW[cIdx], 6.5, 'F');
-        doc.rect(x, y, colW[cIdx], 6.5, 'S');
+        doc.rect(x, y, colW[cIdx], 5.8, 'F');
+        doc.rect(x, y, colW[cIdx], 5.8, 'S');
         doc.setTextColor(0, 0, 0);
-        doc.text(String(v || ''), x + 1.2, y + 4.3);
+        doc.text(String(v || ''), x + 1, y + 3.9);
         x += colW[cIdx];
       });
-      y += 10.5;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setFillColor(186, 230, 253);
-      doc.rect(startX, y - 4, 277, 6.5, 'F');
-      doc.rect(startX, y - 4, 277, 6.5, 'S');
-      doc.setTextColor(0, 0, 0);
-      doc.text(stripPlDiacritics(`BILANS URLOPOW I NIEOBECNOSCI - ROK ${appState.year}`), startX + 2, y + 0.3);
-      y += 2.5;
+      y += 9;
 
       const lHeaders = ['Rodzaj nieobecnosci', 'Pula', 'Wykorz.', 'Pozostalo', 'Uwagi'];
       const lWidths = [90, 17, 19, 21, 130];
-      x = startX;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.8);
-      lHeaders.forEach((h, i) => {
-        doc.setFillColor(219, 234, 254);
-        doc.rect(x, y, lWidths[i], 6, 'F');
-        doc.rect(x, y, lWidths[i], 6, 'S');
-        doc.setTextColor(0, 0, 0);
-        doc.text(String(h || ''), x + 1.5, y + 4);
-        x += lWidths[i];
-      });
-      y += 6;
+
+      const drawLeaveBalanceHeader = (posY, includeBanner = true) => {
+        let curY = posY;
+        if (includeBanner) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setFillColor(186, 230, 253);
+          doc.rect(startX, curY, 277, 6, 'F');
+          doc.rect(startX, curY, 277, 6, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(stripPlDiacritics(`BILANS URLOPOW I NIEOBECNOSCI - ROK ${appState.year}`), startX + 2, curY + 4.1);
+          curY += 6;
+        }
+        let lx = startX;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        lHeaders.forEach((h, i) => {
+          doc.setFillColor(219, 234, 254);
+          doc.rect(lx, curY, lWidths[i], 5.5, 'F');
+          doc.rect(lx, curY, lWidths[i], 5.5, 'S');
+          doc.setTextColor(0, 0, 0);
+          doc.text(String(h || ''), lx + 1.5, curY + 3.8);
+          lx += lWidths[i];
+        });
+        return curY + 5.5;
+      };
+
+      if (y + 6 + 5.5 + 3 * 5.2 > 198) {
+        doc.addPage();
+        y = 12;
+      }
+      y = drawLeaveBalanceHeader(y, true);
 
       doc.setFont('helvetica', 'normal');
       data.leaveRows.forEach((lr, lIdx) => {
-        if (y > 194) { doc.addPage(); y = 12; }
+        if (y + 5.2 > 198) {
+          doc.addPage();
+          y = drawLeaveBalanceHeader(12, false);
+          doc.setFont('helvetica', 'normal');
+        }
         const zebra = lIdx % 2 === 1;
         x = startX;
-        doc.setFontSize(7.6);
+        doc.setFontSize(7.3);
         lr.forEach((cell, cIdx) => {
           let fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
           if (cIdx === 2) {
@@ -3972,13 +4191,13 @@
             fillRgb = [236, 253, 245];
           }
           doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
-          doc.rect(x, y, lWidths[cIdx], 5.8, 'F');
-          doc.rect(x, y, lWidths[cIdx], 5.8, 'S');
+          doc.rect(x, y, lWidths[cIdx], 5.2, 'F');
+          doc.rect(x, y, lWidths[cIdx], 5.2, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.text(stripPlDiacritics(String(cell || '')), x + 1.5, y + 4);
+          doc.text(stripPlDiacritics(String(cell || '')), x + 1.5, y + 3.7);
           x += lWidths[cIdx];
         });
-        y += 5.8;
+        y += 5.2;
       });
 
       doc.setFont('helvetica', 'normal');
@@ -4002,32 +4221,38 @@
         return;
       }
 
-      const monthsHtml = data.perMonth.map(({ mName, s }) => `
-        <tr>
-          <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${mName}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.workDaysCount}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.nominalMins)}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.workedWorkdaysMins)}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.workedWeekendMins)}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${minsToHHMM(s.totalWorkedMins)}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(s.monthToMakeUpMins)}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${minsToHHMM(s.monthBalanceMins, true)}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.vacRegular}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.vacOnDemand}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.childCare}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.forceMajeure}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.unpaidLeave}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${s.sickLeaveL4}</td>
-        </tr>
-      `).join('');
+      const monthsHtml = data.perMonth.map(({ mName, s }) => {
+        const mL4Total = (s.sickLeaveL4 || 0) + (s.sickLeaveChildL4 || 0);
+        return `
+          <tr>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;font-weight:bold;">${mName}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.workDaysCount}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(s.nominalMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(s.workedWorkdaysMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(s.workedWeekendMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;font-weight:bold;">${minsToHHMM(s.totalWorkedMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(s.monthToMakeUpMins)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;font-weight:bold;">${minsToHHMM(s.monthBalanceMins, true)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.vacRegular}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.vacOnDemand}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.childCare}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.forceMajeure}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.satHolidayOff}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${s.unpaidLeave}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${mL4Total}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(s.sumBusinessOutingMins || 0)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${minsToHHMM(s.sumPrivateOutingMins || 0)}</td>
+          </tr>
+        `;
+      }).join('');
 
       const leaveHtml = data.leaveRows.map((lr) => `
         <tr>
-          <td style="border:1px solid #cbd5e1;padding:5px;font-weight:bold;">${lr[0]}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${lr[1]}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;font-weight:bold;">${lr[2]}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${lr[3]}</td>
-          <td style="border:1px solid #cbd5e1;padding:5px;">${lr[4]}</td>
+          <td style="border:1px solid #cbd5e1;padding:4px 5px;font-weight:bold;">${lr[0]}</td>
+          <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${lr[1]}</td>
+          <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;font-weight:bold;">${lr[2]}</td>
+          <td style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">${lr[3]}</td>
+          <td style="border:1px solid #cbd5e1;padding:4px 5px;">${lr[4]}</td>
         </tr>
       `).join('');
 
@@ -4049,25 +4274,28 @@
       wrapper.style.color = '#111827';
       wrapper.innerHTML = `
         <h2 style="font-size:16px;margin:0 0 4px 0;color:#0B57D0;">RAPORT CAŁOROCZNY – ROK ${appState.year}</h2>
-        <p style="font-size:11px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}${getRoundingShortSummary()} • Nominał roczny: <strong>${minsToHHMM(t.totNominal)}</strong> • Łącznie praca: <strong>${minsToHHMM(t.totWorked)}</strong> • Do odrob.: <strong>${minsToHHMM(t.totMakeUp)}</strong> • Bilans: <strong>${minsToHHMM(t.totBalance, true)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
+        <p style="font-size:11px;margin:0 0 12px 0;color:#4b5563;">${getEmployeeReportLabel() ? `<strong>${getEmployeeReportLabel()}</strong> • ` : ''}${getRoundingShortSummary()} • Nominał roczny: <strong>${minsToHHMM(t.totNominal)}</strong> • Łącznie praca: <strong>${minsToHHMM(t.totWorked)}</strong> • Do odrob.: <strong>${minsToHHMM(t.totMakeUp)}</strong> • Bilans: <strong>${minsToHHMM(t.totBalance, true)}</strong> • Wyj. służb.: <strong>${minsToHHMM(t.totBusinessOuting)}</strong> • Wyj. pryw.: <strong>${minsToHHMM(t.totPrivateOuting)}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
         <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Zestawienie miesięczne</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;margin-bottom:14px;">
+        <table style="width:100%;border-collapse:collapse;font-size:9.5px;background:#FFFFFF;margin-bottom:14px;">
           <thead>
             <tr style="background:#EDF2FA;color:#041E49;">
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Miesiąc</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Dni rob.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Nominał</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Praca rob.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Weekendy</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Łącznie</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Do odrob.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Bilans</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Urlop wyp.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Na żąd.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Opieka</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Siła wyż.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Bezpł.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">L4</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:left;">Miesiąc</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Dni rob.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Nominał</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Praca rob.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Weekendy</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Łącznie</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Do odrob.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Bilans</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Urlop wyp.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Na żąd.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Opieka</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Siła wyż.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Wolne sob.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Bezpł.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">L4</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Wyj. służb.</th>
+              <th style="border:1px solid #cbd5e1;padding:4px 5px;text-align:right;">Wyj. pryw.</th>
             </tr>
           </thead>
           <tbody>
@@ -4085,26 +4313,31 @@
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totVacDemand}</td>
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totCare}</td>
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totForce}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totSatHolidayOff}</td>
               <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totUnpaid}</td>
-              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totL4}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${t.totL4All}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totBusinessOuting)}</td>
+              <td style="border:1px solid #cbd5e1;padding:5px;text-align:right;">${minsToHHMM(t.totPrivateOuting)}</td>
             </tr>
           </tbody>
         </table>
-        <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Bilans urlopów i nieobecności</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
-          <thead>
-            <tr style="background:#EDF2FA;color:#041E49;">
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Rodzaj nieobecności</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Pula</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Wykorz.</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Pozostało</th>
-              <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Uwagi</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${leaveHtml}
-          </tbody>
-        </table>
+        <div style="page-break-inside:avoid;">
+          <h3 style="font-size:12px;margin:0 0 6px 0;color:#041E49;">Bilans urlopów i nieobecności</h3>
+          <table style="width:100%;border-collapse:collapse;font-size:10px;background:#FFFFFF;">
+            <thead>
+              <tr style="background:#EDF2FA;color:#041E49;">
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Rodzaj nieobecności</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Pula</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Wykorz.</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:right;">Pozostało</th>
+                <th style="border:1px solid #cbd5e1;padding:5px;text-align:left;">Uwagi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${leaveHtml}
+            </tbody>
+          </table>
+        </div>
       `;
 
       host.appendChild(wrapper);
@@ -4450,13 +4683,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.2) ---
-    const APP_VERSION = '1.5.2';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.3) ---
+    const APP_VERSION = '1.5.3';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.5.2';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.2.apk';
+    const TARGET_RELEASE_VERSION = '1.5.3';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.3.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
