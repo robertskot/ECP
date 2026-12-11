@@ -29,7 +29,7 @@ import java.io.OutputStream;
 @CapacitorPlugin(name = "NativeFileSAF")
 public class NativeFileSAFPlugin extends Plugin {
 
-    private byte[] pendingDocumentBytes = null;
+    private File pendingExportFile = null;
 
     @PluginMethod
     public void openDocument(PluginCall call) {
@@ -171,7 +171,23 @@ public class NativeFileSAFPlugin extends Plugin {
                 return;
             }
 
-            this.pendingDocumentBytes = Base64.decode(b64, Base64.DEFAULT);
+            if (this.pendingExportFile != null && this.pendingExportFile.exists()) {
+                try { this.pendingExportFile.delete(); } catch (Exception ignored) {}
+                this.pendingExportFile = null;
+            }
+
+            File exportDir = new File(getContext().getFilesDir(), "exports");
+            if (!exportDir.exists()) {
+                exportDir.mkdirs();
+            }
+            File outFile = new File(exportDir, "export_pending.bin");
+            byte[] decoded = Base64.decode(b64, Base64.DEFAULT);
+            try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
+                fos.write(decoded);
+                fos.flush();
+            }
+            decoded = null;
+            this.pendingExportFile = outFile;
 
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -185,15 +201,18 @@ public class NativeFileSAFPlugin extends Plugin {
 
             startActivityForResult(call, intent, "handleCreateResult");
         } catch (Throwable e) {
-            this.pendingDocumentBytes = null;
+            if (this.pendingExportFile != null && this.pendingExportFile.exists()) {
+                try { this.pendingExportFile.delete(); } catch (Exception ignored) {}
+                this.pendingExportFile = null;
+            }
             call.reject("Blad przygotowania pliku do zapisu: " + e.getMessage());
         }
     }
 
     @ActivityCallback
     private void handleCreateResult(PluginCall call, ActivityResult result) {
-        byte[] fileBytes = this.pendingDocumentBytes;
-        this.pendingDocumentBytes = null;
+        File exportFile = this.pendingExportFile;
+        this.pendingExportFile = null;
 
         try {
             if (call == null) return;
@@ -213,7 +232,7 @@ public class NativeFileSAFPlugin extends Plugin {
                 return;
             }
 
-            if (fileBytes == null || fileBytes.length == 0) {
+            if (exportFile == null || !exportFile.exists() || exportFile.length() == 0) {
                 call.reject("Brak danych pliku do zapisu");
                 return;
             }
@@ -225,15 +244,16 @@ public class NativeFileSAFPlugin extends Plugin {
                 );
             } catch (Exception ignored) {}
 
-            try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+            try (InputStream is = new FileInputStream(exportFile);
+                 OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (os == null) {
                     call.reject("Nie mozna zapisac w wybranej lokalizacji");
                     return;
                 }
-                int chunkSize = 16384;
-                for (int offset = 0; offset < fileBytes.length; offset += chunkSize) {
-                    int len = Math.min(chunkSize, fileBytes.length - offset);
-                    os.write(fileBytes, offset, len);
+                byte[] buf = new byte[8192];
+                int nRead;
+                while ((nRead = is.read(buf)) != -1) {
+                    os.write(buf, 0, nRead);
                 }
                 os.flush();
             }
@@ -248,7 +268,9 @@ public class NativeFileSAFPlugin extends Plugin {
                 call.reject("Blad zapisu pliku: " + e.getMessage());
             }
         } finally {
-            fileBytes = null;
+            if (exportFile != null && exportFile.exists()) {
+                try { exportFile.delete(); } catch (Exception ignored) {}
+            }
         }
     }
 
