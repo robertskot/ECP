@@ -118,33 +118,26 @@ jobs:
 
       - name: Wlacz automatyczne dodawanie ikony na ekran glowny Android po instalacji
         run: |
-          python3 - << 'EOF'
-          import pathlib, xml.etree.ElementTree as ET
-
-          android_root = pathlib.Path("android/app/src/main")
-          manifest_path = android_root / "AndroidManifest.xml"
-          if manifest_path.exists():
-              raw = manifest_path.read_text(encoding="utf-8")
-              if "INSTALL_SHORTCUT" not in raw:
-                  perm = '    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />\n'
-                  if "<manifest" in raw and ">" in raw:
-                      idx = raw.find(">", raw.find("<manifest"))
-                      raw = raw[:idx + 1] + "\n" + perm + raw[idx + 1:]
-              if "com.android.launcher.action.INSTALL_SHORTCUT" not in raw:
-                  receiver_xml = (
-                      '        <receiver android:name=".InstallShortcutReceiver" android:exported="true">\n'
-                      '            <intent-filter>\n'
-                      '                <action android:name="com.android.launcher.action.INSTALL_SHORTCUT" />\n'
-                      '            </intent-filter>\n'
-                      '        </receiver>\n'
-                  )
-                  if "</application>" in raw:
-                      raw = raw.replace("</application>", receiver_xml + "    </application>", 1)
-              manifest_path.write_text(raw, encoding="utf-8")
-
-          pkg_dir = android_root / "java/pl/robertskot/ewidencjaczasupracy"
-          pkg_dir.mkdir(parents=True, exist_ok=True)
-          receiver_java = '''package pl.robertskot.ewidencjaczasupracy;
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q "INSTALL_SHORTCUT" "$MANIFEST"; then
+            python3 - << 'EOF'
+          import pathlib
+          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          t = p.read_text(encoding="utf-8")
+          perm = '    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />\n'
+          if "<manifest" in t and ">" in t:
+              idx = t.find(">", t.find("<manifest"))
+              t = t[:idx + 1] + "\n" + perm + t[idx + 1:]
+          if "InstallShortcutReceiver" not in t and "</application>" in t:
+              rec = '        <receiver android:name=".InstallShortcutReceiver" android:exported="true"><intent-filter><action android:name="com.android.launcher.action.INSTALL_SHORTCUT" /></intent-filter></receiver>\n'
+              t = t.replace("</application>", rec + "    </application>", 1)
+          p.write_text(t, encoding="utf-8")
+          EOF
+          fi
+          PKG_DIR="android/app/src/main/java/pl/robertskot/ewidencjaczasupracy"
+          mkdir -p "$PKG_DIR"
+          cat << 'EOF' > "$PKG_DIR/InstallShortcutReceiver.java"
+package pl.robertskot.ewidencjaczasupracy;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -194,10 +187,7 @@ public class InstallShortcutReceiver extends BroadcastReceiver {
         }
     }
 }
-'''
-          (pkg_dir / "InstallShortcutReceiver.java").write_text(receiver_java, encoding="utf-8")
-          print("Configured INSTALL_SHORTCUT & InstallShortcutReceiver")
-          EOF
+EOF
       - name: Podmien ikony startowe Android (mipmap) na ECP
         run: python3 update_icons.py
 
