@@ -482,6 +482,10 @@ public class NativeFileSAFPlugin extends Plugin {
                 if (vRoundMode != null) ed.putString("round_mode", vRoundMode);
                 ed.putBoolean("pending_dirty", false);
             }
+            String vCalDaysJson = call.getString("calendarDaysJson");
+            if (vCalDaysJson != null && !vCalDaysJson.isEmpty()) {
+                ed.putString("calendar_days_json", vCalDaysJson);
+            }
             ed.putString("pending_day_edits_json", "[]");
             ed.apply();
 
@@ -489,6 +493,13 @@ public class NativeFileSAFPlugin extends Plugin {
                 Class<?> providerCls = Class.forName("pl.robertskot.ewidencjaczasupracy.EcpTodayWidgetProvider");
                 java.lang.reflect.Method refreshMethod = providerCls.getMethod("refreshAllWidgets", Context.class);
                 refreshMethod.invoke(null, ctx);
+            } catch (Exception ignored) {
+            }
+
+            try {
+                Class<?> calProviderCls = Class.forName("pl.robertskot.ewidencjaczasupracy.EcpCalendarWidgetProvider");
+                java.lang.reflect.Method calRefreshMethod = calProviderCls.getMethod("refreshAllWidgets", Context.class);
+                calRefreshMethod.invoke(null, ctx);
             } catch (Exception ignored) {
             }
 
