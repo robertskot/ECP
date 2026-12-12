@@ -90,16 +90,35 @@ public class EcpCalendarWidgetProvider extends AppWidgetProvider {
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             Calendar now = Calendar.getInstance();
-            int y = prefs.getInt(KEY_CAL_YEAR, now.get(Calendar.YEAR));
-            int m = prefs.getInt(KEY_CAL_MONTH, now.get(Calendar.MONTH));
-            Calendar cal = Calendar.getInstance();
-            cal.set(Calendar.YEAR, y);
-            cal.set(Calendar.MONTH, m);
-            cal.set(Calendar.DAY_OF_MONTH, 1);
-            cal.add(Calendar.MONTH, deltaMonths);
+            int currentYear = now.get(Calendar.YEAR);
+            int currentMonth = now.get(Calendar.MONTH);
+
+            int y = prefs.getInt(KEY_CAL_YEAR, currentYear);
+            int m = prefs.getInt(KEY_CAL_MONTH, currentMonth);
+            if (y != currentYear) {
+                y = currentYear;
+                m = currentMonth;
+            }
+            if (m < 0 || m > 11) {
+                m = currentMonth;
+            }
+
+            int targetMonth = m + deltaMonths;
+            // Blokada wyjścia poza bieżący rok kalendarzowy (styczeń = 0, grudzień = 11)
+            if (targetMonth < 0 || targetMonth > 11) {
+                if (y != prefs.getInt(KEY_CAL_YEAR, currentYear) || m != prefs.getInt(KEY_CAL_MONTH, currentMonth)) {
+                    prefs.edit()
+                        .putInt(KEY_CAL_YEAR, y)
+                        .putInt(KEY_CAL_MONTH, m)
+                        .apply();
+                    refreshAllWidgets(context);
+                }
+                return;
+            }
+
             prefs.edit()
-                .putInt(KEY_CAL_YEAR, cal.get(Calendar.YEAR))
-                .putInt(KEY_CAL_MONTH, cal.get(Calendar.MONTH))
+                .putInt(KEY_CAL_YEAR, currentYear)
+                .putInt(KEY_CAL_MONTH, targetMonth)
                 .apply();
             refreshAllWidgets(context);
         } catch (Exception ignored) {
@@ -252,11 +271,17 @@ public class EcpCalendarWidgetProvider extends AppWidgetProvider {
             Calendar now = Calendar.getInstance();
             String todayStr = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
 
-            int viewYear = prefs.getInt(KEY_CAL_YEAR, now.get(Calendar.YEAR));
-            int viewMonth = prefs.getInt(KEY_CAL_MONTH, now.get(Calendar.MONTH));
-            if (viewMonth < 0 || viewMonth > 11) {
-                viewMonth = now.get(Calendar.MONTH);
-                viewYear = now.get(Calendar.YEAR);
+            int currentYear = now.get(Calendar.YEAR);
+            int currentMonth = now.get(Calendar.MONTH);
+            int viewYear = prefs.getInt(KEY_CAL_YEAR, currentYear);
+            int viewMonth = prefs.getInt(KEY_CAL_MONTH, currentMonth);
+            if (viewYear != currentYear || viewMonth < 0 || viewMonth > 11) {
+                viewYear = currentYear;
+                viewMonth = currentMonth;
+                prefs.edit()
+                    .putInt(KEY_CAL_YEAR, viewYear)
+                    .putInt(KEY_CAL_MONTH, viewMonth)
+                    .apply();
             }
 
             int idTitle = context.getResources().getIdentifier("cal_month_title", "id", context.getPackageName());
