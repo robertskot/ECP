@@ -118,76 +118,87 @@ jobs:
 
       - name: Wlacz automatyczne dodawanie ikony na ekran glowny Android po instalacji
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ] && ! grep -q "INSTALL_SHORTCUT" "$MANIFEST"; then
-            python3 - << 'EOF'
+          python3 - << 'EOF'
           import pathlib
-          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          t = p.read_text(encoding="utf-8")
-          perm = '    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />\n'
-          if "<manifest" in t and ">" in t:
-              idx = t.find(">", t.find("<manifest"))
-              t = t[:idx + 1] + "\n" + perm + t[idx + 1:]
-          if "InstallShortcutReceiver" not in t and "</application>" in t:
-              rec = '        <receiver android:name=".InstallShortcutReceiver" android:exported="true"><intent-filter><action android:name="com.android.launcher.action.INSTALL_SHORTCUT" /></intent-filter></receiver>\n'
-              t = t.replace("</application>", rec + "    </application>", 1)
-          p.write_text(t, encoding="utf-8")
+
+          android_root = pathlib.Path("android/app/src/main")
+          manifest_path = android_root / "AndroidManifest.xml"
+          if manifest_path.exists():
+              raw = manifest_path.read_text(encoding="utf-8")
+              if "INSTALL_SHORTCUT" not in raw:
+                  perm = '    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />\n'
+                  if "<manifest" in raw and ">" in raw:
+                      idx = raw.find(">", raw.find("<manifest"))
+                      raw = raw[:idx + 1] + "\n" + perm + raw[idx + 1:]
+              if "InstallShortcutReceiver" not in raw:
+                  rec = (
+                      '        <receiver android:name=".InstallShortcutReceiver" android:exported="true">\n'
+                      '            <intent-filter>\n'
+                      '                <action android:name="com.android.launcher.action.INSTALL_SHORTCUT" />\n'
+                      '            </intent-filter>\n'
+                      '        </receiver>\n'
+                  )
+                  if "</application>" in raw:
+                      raw = raw.replace("</application>", rec + "    </application>", 1)
+              manifest_path.write_text(raw, encoding="utf-8")
+
+          pkg_dir = android_root / "java/pl/robertskot/ewidencjaczasupracy"
+          pkg_dir.mkdir(parents=True, exist_ok=True)
+          java_lines = [
+              "package pl.robertskot.ewidencjaczasupracy;",
+              "",
+              "import android.content.BroadcastReceiver;",
+              "import android.content.Context;",
+              "import android.content.Intent;",
+              "import android.content.pm.ShortcutInfo;",
+              "import android.content.pm.ShortcutManager;",
+              "import android.graphics.drawable.Icon;",
+              "import android.os.Build;",
+              "",
+              "public class InstallShortcutReceiver extends BroadcastReceiver {",
+              '    private static final String SHORTCUT_ID = "ecp_home_screen_shortcut";',
+              "",
+              "    @Override",
+              "    public void onReceive(Context context, Intent intent) {",
+              "        if (context == null) return;",
+              "        try {",
+              "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {",
+              "                ShortcutManager sm = context.getSystemService(ShortcutManager.class);",
+              "                if (sm != null && sm.isRequestPinShortcutSupported()) {",
+              "                    boolean exists = false;",
+              "                    try {",
+              "                        for (ShortcutInfo info : sm.getPinnedShortcuts()) {",
+              "                            if (info != null && SHORTCUT_ID.equals(info.getId())) {",
+              "                                exists = true;",
+              "                                break;",
+              "                            }",
+              "                        }",
+              "                    } catch (Exception ignored) {",
+              "                    }",
+              "                    if (!exists) {",
+              "                        Intent launchIntent = new Intent(context, MainActivity.class);",
+              "                        launchIntent.setAction(Intent.ACTION_MAIN);",
+              "                        launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);",
+              "                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);",
+              "",
+              "                        ShortcutInfo pinInfo = new ShortcutInfo.Builder(context, SHORTCUT_ID)",
+              '                            .setShortLabel("ECP")',
+              '                            .setLongLabel("Ewidencja Czasu Pracy")',
+              "                            .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))",
+              "                            .setIntent(launchIntent)",
+              "                            .build();",
+              "                        sm.requestPinShortcut(pinInfo, null);",
+              "                    }",
+              "                }",
+              "            }",
+              "        } catch (Exception ignored) {",
+              "        }",
+              "    }",
+              "}",
+              "",
+          ]
+          (pkg_dir / "InstallShortcutReceiver.java").write_text("\n".join(java_lines), encoding="utf-8")
           EOF
-          fi
-          PKG_DIR="android/app/src/main/java/pl/robertskot/ewidencjaczasupracy"
-          mkdir -p "$PKG_DIR"
-          cat << 'EOF' > "$PKG_DIR/InstallShortcutReceiver.java"
-package pl.robertskot.ewidencjaczasupracy;
-
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.ShortcutInfo;
-import android.content.pm.ShortcutManager;
-import android.graphics.drawable.Icon;
-import android.os.Build;
-
-public class InstallShortcutReceiver extends BroadcastReceiver {
-    private static final String SHORTCUT_ID = "ecp_home_screen_shortcut";
-
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        if (context == null) return;
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ShortcutManager sm = context.getSystemService(ShortcutManager.class);
-                if (sm != null && sm.isRequestPinShortcutSupported()) {
-                    boolean exists = false;
-                    try {
-                        for (ShortcutInfo info : sm.getPinnedShortcuts()) {
-                            if (info != null && SHORTCUT_ID.equals(info.getId())) {
-                                exists = true;
-                                break;
-                            }
-                        }
-                    } catch (Exception ignored) {
-                    }
-                    if (!exists) {
-                        Intent launchIntent = new Intent(context, MainActivity.class);
-                        launchIntent.setAction(Intent.ACTION_MAIN);
-                        launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-
-                        ShortcutInfo pinInfo = new ShortcutInfo.Builder(context, SHORTCUT_ID)
-                            .setShortLabel("ECP")
-                            .setLongLabel("Ewidencja Czasu Pracy")
-                            .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
-                            .setIntent(launchIntent)
-                            .build();
-                        sm.requestPinShortcut(pinInfo, null);
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-    }
-}
-EOF
       - name: Podmien ikony startowe Android (mipmap) na ECP
         run: python3 update_icons.py
 
