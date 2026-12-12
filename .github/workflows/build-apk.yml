@@ -94,21 +94,25 @@ jobs:
 
       - name: Synchronizuj wersje Android (versionName i versionCode) z package.json
         run: |
-          python3 -c 'import json, pathlib, re
-pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
-ver = str(pkg.get("version", "1.0.0")).strip()
-parts = [int(x) for x in re.findall(r"\d+", ver)]
-while len(parts) < 3:
-    parts.append(0)
-ver_code = parts[0] * 10000 + parts[1] * 100 + parts[2]
-gradle_path = pathlib.Path("android/app/build.gradle")
-if gradle_path.exists():
-    g = gradle_path.read_text(encoding="utf-8")
-    g = re.sub(r"versionCode\s+\d+", f"versionCode {ver_code}", g, count=1)
-    g = re.sub(r"versionName\s+\"[^\"]*\"", f"versionName \"{ver}\"", g, count=1)
-    gradle_path.write_text(g, encoding="utf-8")
-print(f"Synced Android version: versionName={ver}, versionCode={ver_code}")
-'
+          python3 - << 'EOF'
+          import json, pathlib, re
+
+          pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
+          ver = str(pkg.get("version", "1.0.0")).strip()
+          parts = [int(x) for x in re.findall(r"\d+", ver)]
+          while len(parts) < 3:
+              parts.append(0)
+          ver_code = parts[0] * 10000 + parts[1] * 100 + parts[2]
+
+          gradle_path = pathlib.Path("android/app/build.gradle")
+          if gradle_path.exists():
+              g = gradle_path.read_text(encoding="utf-8")
+              g = re.sub(r"versionCode\s+\d+", f"versionCode {ver_code}", g, count=1)
+              g = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver}"', g, count=1)
+              gradle_path.write_text(g, encoding="utf-8")
+
+          print(f"Synced Android version: versionName={ver}, versionCode={ver_code}")
+          EOF
       - name: Synchronizuj Capacitor
         run: npx cap sync android
 
