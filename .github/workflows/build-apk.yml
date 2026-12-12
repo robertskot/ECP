@@ -92,6 +92,23 @@ jobs:
             python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); r = "        <receiver android:name=\".EcpCalendarWidgetProvider\" android:label=\"Kalendarz ECP\" android:exported=\"true\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" /><action android:name=\"android.intent.action.DATE_CHANGED\" /><action android:name=\"android.intent.action.TIME_SET\" /></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/ecp_calendar_widget_info\" /></receiver>\n    </application>"; p.write_text(t.replace("</application>", r, 1) if "</application>" in t else t, encoding="utf-8")'
           fi
 
+      - name: Synchronizuj wersje Android (versionName i versionCode) z package.json
+        run: |
+          python3 -c 'import json, pathlib, re
+pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
+ver = str(pkg.get("version", "1.0.0")).strip()
+parts = [int(x) for x in re.findall(r"\d+", ver)]
+while len(parts) < 3:
+    parts.append(0)
+ver_code = parts[0] * 10000 + parts[1] * 100 + parts[2]
+gradle_path = pathlib.Path("android/app/build.gradle")
+if gradle_path.exists():
+    g = gradle_path.read_text(encoding="utf-8")
+    g = re.sub(r"versionCode\s+\d+", f"versionCode {ver_code}", g, count=1)
+    g = re.sub(r"versionName\s+\"[^\"]*\"", f"versionName \"{ver}\"", g, count=1)
+    gradle_path.write_text(g, encoding="utf-8")
+print(f"Synced Android version: versionName={ver}, versionCode={ver_code}")
+'
       - name: Synchronizuj Capacitor
         run: npx cap sync android
 
