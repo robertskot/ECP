@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.5.8" />
+  <meta name="app-version" content="1.5.9" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -260,18 +260,42 @@
       color: #FECACA !important;
       border-color: #991B1B !important;
     }
+    #ecpSplashOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #FFFFFF;
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+    #ecpSplashOverlay.splash-fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #ecpSplashOverlay img {
+      max-width: min(420px, 88vw);
+      max-height: 55vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
   </style>
 </head>
 <body class="pb-24">
+  <div id="ecpSplashOverlay" aria-hidden="true">
+    <img src="./logo-ecp.png" alt="ECP — Ewidencja Czasu Pracy" />
+  </div>
 
   <!-- TOP APP BAR -->
   <header class="sticky top-0 z-30 bg-[#F6F8FC]/95 backdrop-blur-md border-b border-[#E1E7F0]">
     <div class="max-w-4xl mx-auto px-3 pt-2.5 pb-2">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-[#0B57D0] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
-            ECP
-          </div>
+          <img src="./icon-192.png" alt="ECP" class="w-9 h-9 rounded-xl object-cover shrink-0 shadow-sm" />
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <h1 class="text-[15px] font-bold tracking-tight text-[#1F1F1F] truncate">EWIDENCJA CZASU PRACY</h1>
@@ -710,7 +734,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.8</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.9</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -5027,13 +5051,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.8) ---
-    const APP_VERSION = '1.5.8';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.9) ---
+    const APP_VERSION = '1.5.9';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.5.8';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.8.apk';
+    const TARGET_RELEASE_VERSION = '1.5.9';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.9.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5329,6 +5353,21 @@
       }
       setTimeout(() => checkForUpdates(false), 1500);
     })();
-  </script>
+      (function initEcpSplashScreen() {
+      const hideSplash = () => {
+        const el = document.getElementById('ecpSplashOverlay');
+        if (!el || el.dataset.dismissed === '1') return;
+        el.dataset.dismissed = '1';
+        el.classList.add('splash-fade-out');
+        setTimeout(() => {
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }, 320);
+      };
+      window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(hideSplash, 2000);
+      });
+      setTimeout(hideSplash, 2500);
+    })();
+  </script></script>
 </body>
 </html>
