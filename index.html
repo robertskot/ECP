@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.5.6" />
+  <meta name="app-version" content="1.5.7" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -710,7 +710,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.6</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.5.7</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -4711,6 +4711,49 @@
         const sched = getWorkScheduleCfg();
         const roundCfg = getRoundingCfg();
 
+        const calendarDaysMap = {};
+        try {
+          if (appState && appState.months) {
+            MONTHS_PL.forEach((mn) => {
+              const mRows = appState.months[mn] || [];
+              mRows.forEach((r) => {
+                if (!r || !r.dateStr) return;
+                const st = r.status || '';
+                const dt = r.dayType || '';
+                const metrics = calcDayMetrics(r);
+                const absenceStatuses = [
+                  'Urlop wypoczynkowy',
+                  'Urlop na żądanie',
+                  'Dzień wolny za święto w sobotę',
+                  'Opieka nad dzieckiem',
+                  'Konieczność wyższa',
+                  'Urlop bezpłatny',
+                  'Zwolnienie lekarskie (L4)',
+                  'Zwolnienie lekarskie (L4 na dziecko)'
+                ];
+                let cat = 'none';
+                if (dt === 'Święto' || st === 'Święto / Wolne') {
+                  cat = 'holiday';
+                } else if (absenceStatuses.includes(st)) {
+                  cat = 'absence';
+                } else if (dt === 'Weekend' || st === 'Czas wolny od pracy') {
+                  cat = 'weekend';
+                } else if (dt === 'Roboczy' && st === 'Praca') {
+                  if (metrics.workMins >= sched.dailyNormMins) {
+                    cat = 'norm_met';
+                  } else if (metrics.workMins > 0 || (r.inTime && r.outTime) || r.dateStr < todayStr) {
+                    cat = 'norm_miss';
+                  } else {
+                    cat = 'none';
+                  }
+                }
+                calendarDaysMap[r.dateStr] = cat;
+              });
+            });
+          }
+        } catch (e) {}
+        const calendarDaysJson = JSON.stringify(calendarDaysMap);
+
         const payload = row ? {
           date: row.dateStr,
           dayMeta: `${row.dayName || ''} • ${row.dayType || ''}`,
@@ -4722,7 +4765,8 @@
           workStartHour: sched.startHour,
           roundEnabled: !!roundCfg.enabled,
           roundStep: Number(roundCfg.step || 5),
-          roundMode: roundCfg.mode || 'strict'
+          roundMode: roundCfg.mode || 'strict',
+          calendarDaysJson
         } : {
           date: todayStr,
           dayMeta: `${mName} ${y}`,
@@ -4734,7 +4778,8 @@
           workStartHour: sched.startHour,
           roundEnabled: !!roundCfg.enabled,
           roundStep: Number(roundCfg.step || 5),
-          roundMode: roundCfg.mode || 'strict'
+          roundMode: roundCfg.mode || 'strict',
+          calendarDaysJson
         };
 
         plugin.updateTodayWidgetData(payload).then((res) => {
@@ -4783,6 +4828,34 @@
     window.addEventListener('focus', () => {
       syncTodayWidgetSnapshot();
     });
+
+    window.openDayCardFromWidget = function(dateStr) {
+      if (!dateStr) return;
+      const parts = String(dateStr).split('-');
+      if (parts.length !== 3) return;
+      const targetYear = parseInt(parts[0], 10);
+      const mIdx = parseInt(parts[1], 10) - 1;
+      const targetMonth = MONTHS_PL[mIdx];
+      if (!targetMonth) return;
+
+      if (appState && appState.year !== targetYear) {
+        appState.year = targetYear;
+        appState.months = buildEmptyYearData(targetYear);
+        saveStateToLocalStorage();
+      }
+      appState.activeTab = targetMonth;
+      appState.subView = 'cards';
+      renderAll();
+      switchSubView('cards');
+      setTimeout(() => {
+        const el = document.getElementById(`day-card-${dateStr}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-2', 'ring-[#0B57D0]');
+          setTimeout(() => el.classList.remove('ring-2', 'ring-[#0B57D0]'), 2000);
+        }
+      }, 120);
+    };
 
     function jumpToToday() {
       const now = new Date();
@@ -4954,13 +5027,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.6) ---
-    const APP_VERSION = '1.5.6';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.5.7) ---
+    const APP_VERSION = '1.5.7';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.5.6';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.6.apk';
+    const TARGET_RELEASE_VERSION = '1.5.7';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.5.7.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5249,6 +5322,11 @@
       }
 
       renderAll();
+      if (window.__pendingWidgetOpenDate) {
+        const dPending = window.__pendingWidgetOpenDate;
+        window.__pendingWidgetOpenDate = null;
+        window.openDayCardFromWidget(dPending);
+      }
       setTimeout(() => checkForUpdates(false), 1500);
     })();
   </script>
