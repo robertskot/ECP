@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1-5-8-offline';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v1-5-9-offline';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './logo-ecp.png',
   './vendor/tailwindcss.js',
   './vendor/xlsx.bundle.js',
   './vendor/html2pdf.bundle.min.js',
