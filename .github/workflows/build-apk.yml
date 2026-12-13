@@ -170,9 +170,7 @@ jobs:
                       "            signingConfig signingConfigs.ecpReleaseSigning",
                       "        }",
                   ]
-                  g = g.replace("buildTypes {
-", "\n".join(debug_lines) + "
-", 1)
+                  g = g.replace("buildTypes {\n", "\n".join(debug_lines) + "\n", 1)
                   gradle_path.write_text(g, encoding="utf-8")
           EOF
 
