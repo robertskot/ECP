@@ -121,58 +121,58 @@ jobs:
 
       - name: Przygotuj staly klucz podpisujacy APK (bez odinstalowywania przy aktualizacjach)
         run: |
-          KEYSTORE_FILE="ecp-release.keystore"
-          PROPS_FILE="signing.properties"
-          if [ ! -f "$KEYSTORE_FILE" ]; then
-            echo "Generuje nowy staly klucz podpisujacy $KEYSTORE_FILE..."
-            keytool -genkeypair -v \
-              -keystore "$KEYSTORE_FILE" \
-              -storepass "EcpReleaseStore2026!" \
-              -alias "ecp_release_key" \
-              -keypass "EcpReleaseKey2026!" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Robert Skot, OU=ECP, O=Skot Sounds, L=Krakow, S=Malopolskie, C=PL"
-          else
-            echo "Uzywam istniejacego stalego klucza $KEYSTORE_FILE"
-          fi
-          cat << 'EOF' > "$PROPS_FILE"
-storeFile=ecp-release.keystore
-storePassword=EcpReleaseStore2026!
-keyAlias=ecp_release_key
-keyPassword=EcpReleaseKey2026!
-EOF
           python3 - << 'EOF'
-          import pathlib
+          import pathlib, subprocess
+
+          ks = pathlib.Path("ecp-release.keystore")
+          if not ks.exists():
+              subprocess.run([
+                  "keytool", "-genkeypair", "-v",
+                  "-keystore", str(ks),
+                  "-storepass", "EcpReleaseStore2026!",
+                  "-alias", "ecp_release_key",
+                  "-keypass", "EcpReleaseKey2026!",
+                  "-keyalg", "RSA",
+                  "-keysize", "2048",
+                  "-validity", "10000",
+                  "-dname", "CN=Robert Skot, OU=ECP, O=Skot Sounds, L=Krakow, S=Malopolskie, C=PL"
+              ], check=True)
+
+          props_lines = [
+              "storeFile=ecp-release.keystore",
+              "storePassword=EcpReleaseStore2026!",
+              "keyAlias=ecp_release_key",
+              "keyPassword=EcpReleaseKey2026!",
+              ""
+          ]
+          pathlib.Path("signing.properties").write_text("\n".join(props_lines), encoding="utf-8")
 
           gradle_path = pathlib.Path("android/app/build.gradle")
           if gradle_path.exists():
               g = gradle_path.read_text(encoding="utf-8")
               if "ecpReleaseSigning" not in g:
-                  signing_block = '''
-android {
-    signingConfigs {
-        ecpReleaseSigning {
-            storeFile file("../../ecp-release.keystore")
-            storePassword "EcpReleaseStore2026!"
-            keyAlias "ecp_release_key"
-            keyPassword "EcpReleaseKey2026!"
-        }
-    }
-'''
+                  signing_lines = [
+                      "android {",
+                      "    signingConfigs {",
+                      "        ecpReleaseSigning {",
+                      '            storeFile file("../../ecp-release.keystore")',
+                      '            storePassword "EcpReleaseStore2026!"',
+                      '            keyAlias "ecp_release_key"',
+                      '            keyPassword "EcpReleaseKey2026!"',
+                      "        }",
+                      "    }",
+                  ]
                   if "android {" in g:
-                      g = g.replace("android {", signing_block, 1)
-                  g = g.replace(
-                      "buildTypes {
-",
-                      "buildTypes {
-        debug {
-            signingConfig signingConfigs.ecpReleaseSigning
-        }
-",
-                      1
-                  )
+                      g = g.replace("android {", "\n".join(signing_lines), 1)
+                  debug_lines = [
+                      "buildTypes {",
+                      "        debug {",
+                      "            signingConfig signingConfigs.ecpReleaseSigning",
+                      "        }",
+                  ]
+                  g = g.replace("buildTypes {
+", "\n".join(debug_lines) + "
+", 1)
                   gradle_path.write_text(g, encoding="utf-8")
           EOF
 
