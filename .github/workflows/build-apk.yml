@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -119,75 +119,57 @@ jobs:
       - name: Podmien ikony startowe Android (mipmap) na ECP
         run: python3 update_icons.py
 
-      - name: Przygotuj staly klucz podpisujacy APK (bez odinstalowywania przy aktualizacjach)
+      - name: Przygotuj i skonfiguruj staly klucz podpisujacy APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_STORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "BLAD: Brak jednego z sekretow GitHub (ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)!"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > android/app/ewidencja-release-key.jks
+          test -s android/app/ewidencja-release-key.jks
           python3 - << 'EOF'
-          import pathlib, subprocess
-
-          ks = pathlib.Path("ecp-release.keystore")
-          if not ks.exists():
-              subprocess.run([
-                  "keytool", "-genkeypair", "-v",
-                  "-keystore", str(ks),
-                  "-storepass", "EcpReleaseStore2026!",
-                  "-alias", "ecp_release_key",
-                  "-keypass", "EcpReleaseKey2026!",
-                  "-keyalg", "RSA",
-                  "-keysize", "2048",
-                  "-validity", "10000",
-                  "-dname", "CN=Robert Skot, OU=ECP, O=Skot Sounds, L=Krakow, S=Malopolskie, C=PL"
-              ], check=True)
-
-          props_lines = [
-              "storeFile=ecp-release.keystore",
-              "storePassword=EcpReleaseStore2026!",
-              "keyAlias=ecp_release_key",
-              "keyPassword=EcpReleaseKey2026!",
-              ""
-          ]
-          pathlib.Path("signing.properties").write_text("\n".join(props_lines), encoding="utf-8")
+          import pathlib
 
           gradle_path = pathlib.Path("android/app/build.gradle")
-          if gradle_path.exists():
-              g = gradle_path.read_text(encoding="utf-8")
-              if "ecpReleaseSigning" not in g:
-                  signing_lines = [
-                      "android {",
-                      "    signingConfigs {",
-                      "        ecpReleaseSigning {",
-                      '            storeFile file("../../ecp-release.keystore")',
-                      '            storePassword "EcpReleaseStore2026!"',
-                      '            keyAlias "ecp_release_key"',
-                      '            keyPassword "EcpReleaseKey2026!"',
-                      "        }",
-                      "    }",
-                  ]
-                  if "android {" in g:
-                      g = g.replace("android {", "\n".join(signing_lines), 1)
-                  debug_lines = [
-                      "buildTypes {",
-                      "        debug {",
-                      "            signingConfig signingConfigs.ecpReleaseSigning",
-                      "        }",
-                  ]
-                  g = g.replace("buildTypes {\n", "\n".join(debug_lines) + "\n", 1)
-                  gradle_path.write_text(g, encoding="utf-8")
+          g = gradle_path.read_text(encoding="utf-8")
+
+          signing_snippet = '''
+          android {
+              signingConfigs {
+                  ecpPermanent {
+                      storeFile file("ewidencja-release-key.jks")
+                      storePassword System.getenv("ANDROID_STORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.ecpPermanent
+                  }
+                  release {
+                      signingConfig signingConfigs.ecpPermanent
+                  }
+              }
+          }
+          '''
+
+          if "ecpPermanent" not in g:
+              g = g.rstrip() + "\n\n" + signing_snippet.strip() + "\n"
+              gradle_path.write_text(g, encoding="utf-8")
+          print("Configured permanent signingConfig ecpPermanent in android/app/build.gradle")
           EOF
 
-      - name: Zapisz wygenerowany klucz w repozytorium (jesli powstal po raz pierwszy)
-        run: |
-          if [ -f "ecp-release.keystore" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add ecp-release.keystore signing.properties
-            if ! git diff --cached --quiet; then
-              git commit -m "chore: dodaj staly klucz podpisujacy APK"
-              git pull --rebase origin main || true
-              git push origin HEAD:main
-            fi
-          fi
-
-      - name: Buduj APK
+      - name: Buduj podpisany APK
+        env:
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
