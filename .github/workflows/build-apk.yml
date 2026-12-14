@@ -113,6 +113,42 @@ jobs:
 
           print(f"Synced Android version: versionName={ver}, versionCode={ver_code}")
           EOF
+      - name: Skonfiguruj FileProvider dla zalacznikow mailowych
+        run: |
+          python3 - << 'EOF'
+          import pathlib
+
+          res_xml = pathlib.Path("android/app/src/main/res/xml")
+          res_xml.mkdir(parents=True, exist_ok=True)
+          fp_xml = res_xml / "ecp_file_paths.xml"
+          fp_xml.write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <cache-path name="mail_reports" path="mail_reports/" />\n'
+              '    <cache-path name="cache" path="." />\n'
+              '    <files-path name="exports" path="exports/" />\n'
+              '</paths>\n',
+              encoding="utf-8"
+          )
+
+          manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              t = manifest.read_text(encoding="utf-8")
+              if "androidx.core.content.FileProvider" not in t and "</application>" in t:
+                  provider_block = (
+                      '        <provider\n'
+                      '            android:name="androidx.core.content.FileProvider"\n'
+                      '            android:authorities="${applicationId}.fileprovider"\n'
+                      '            android:exported="false"\n'
+                      '            android:grantUriPermissions="true">\n'
+                      '            <meta-data\n'
+                      '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+                      '                android:resource="@xml/ecp_file_paths" />\n'
+                      '        </provider>\n'
+                  )
+                  t = t.replace("</application>", provider_block + "    </application>", 1)
+                  manifest.write_text(t, encoding="utf-8")
+          EOF
       - name: Synchronizuj Capacitor
         run: npx cap sync android
 
