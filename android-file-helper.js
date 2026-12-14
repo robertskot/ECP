@@ -229,4 +229,36 @@ window.AndroidFileHelper = {
     }
     return false;
   }
+  /**
+   * Uruchamia natywny klient poczty / udostepniania z zalaczonym plikiem raportu.
+   */
+  async sendReportEmail({ to = '', subject = '', body = '', fileName = 'Raport_ECP.xlsx', data = '', mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) {
+    const cleanBase64 = this.toCleanBase64(data);
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (!saf || typeof saf.sendMailWithAttachment !== 'function') {
+        throw new Error('Brak natywnego pluginu NativeFileSAF.sendMailWithAttachment');
+      }
+      return await saf.sendMailWithAttachment({
+        to,
+        subject,
+        body,
+        fileName,
+        mimeType,
+        base64: cleanBase64
+      });
+    }
+
+    // Fallback w przegladarce: pobiera plik i otwiera mailto:
+    const link = document.createElement('a');
+    link.href = `data:${mimeType};base64,${cleanBase64}`;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    const mailtoUrl = `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent((body || '') + '\n\n[Załącznik pobrano jako: ' + fileName + ']')}`;
+    window.location.href = mailtoUrl;
+    return { success: true, fallback: true };
+  },
 };
