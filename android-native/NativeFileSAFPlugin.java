@@ -528,16 +528,14 @@ public class NativeFileSAFPlugin extends Plugin {
             if (rawData == null || rawData.isEmpty()) {
                 rawData = call.getString("data", "");
             }
-
             if (rawData != null && rawData.contains(",")) {
                 rawData = rawData.substring(rawData.indexOf(",") + 1);
             }
             if (rawData != null) {
                 rawData = rawData.replaceAll("\\s+", "");
             }
-
             if (rawData == null || rawData.isEmpty()) {
-                call.reject("Brak danych pliku załącznika");
+                call.reject("Brak danych załącznika");
                 return;
             }
 
@@ -549,7 +547,7 @@ public class NativeFileSAFPlugin extends Plugin {
 
             File cacheDir = new File(ctx.getCacheDir(), "mail_reports");
             if (!cacheDir.exists() && !cacheDir.mkdirs()) {
-                call.reject("Nie udało się utworzyć katalogu załączników");
+                call.reject("Nie można utworzyć katalogu załączników");
                 return;
             }
 
@@ -561,11 +559,6 @@ public class NativeFileSAFPlugin extends Plugin {
             try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
                 fos.write(bytes);
                 fos.flush();
-            }
-
-            if (!outFile.exists() || outFile.length() == 0) {
-                call.reject("Nie zapisano pliku załącznika na dysku");
-                return;
             }
 
             String authority = ctx.getPackageName() + ".fileprovider";
@@ -583,16 +576,12 @@ public class NativeFileSAFPlugin extends Plugin {
             sendIntent.setClipData(android.content.ClipData.newRawUri(safeName, contentUri));
             sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-            java.util.List<android.content.pm.ResolveInfo> resInfos =
+            java.util.List<android.content.pm.ResolveInfo> targets =
                 ctx.getPackageManager().queryIntentActivities(sendIntent, 0);
-            if (resInfos != null) {
-                for (android.content.pm.ResolveInfo ri : resInfos) {
+            if (targets != null) {
+                for (android.content.pm.ResolveInfo ri : targets) {
                     if (ri != null && ri.activityInfo != null) {
-                        ctx.grantUriPermission(
-                            ri.activityInfo.packageName,
-                            contentUri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        );
+                        ctx.grantUriPermission(ri.activityInfo.packageName, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     }
                 }
             }
@@ -611,10 +600,9 @@ public class NativeFileSAFPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("success", true);
             ret.put("fileName", safeName);
-            ret.put("bytesWritten", bytes.length);
             call.resolve(ret);
         } catch (Throwable e) {
-            call.reject("Błąd wysyłki załącznika e-mail: " + e.getMessage());
+            call.reject("Błąd wysyłki załącznika: " + e.getMessage());
         }
     }
 }
