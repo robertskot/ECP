@@ -376,6 +376,47 @@ public class NativeFileSAFPlugin extends Plugin {
         }
     }
 
+    private void deleteDirContents(File dir) {
+        if (dir == null || !dir.exists() || !dir.isDirectory()) return;
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.isDirectory()) {
+                deleteDirContents(child);
+            }
+            try {
+                child.delete();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @PluginMethod
+    public void clearAppCache(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (ctx != null) {
+                deleteDirContents(ctx.getCacheDir());
+                File extCache = ctx.getExternalCacheDir();
+                if (extCache != null) {
+                    deleteDirContents(extCache);
+                }
+            }
+            Activity activity = getActivity();
+            if (activity != null && getBridge() != null && getBridge().getWebView() != null) {
+                activity.runOnUiThread(() -> {
+                    try {
+                        getBridge().getWebView().clearCache(true);
+                    } catch (Exception ignored) {}
+                });
+            }
+            JSObject ret = new JSObject();
+            ret.put("cleared", true);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Blad czyszczenia pamieci podrecznej: " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void exitApp(PluginCall call) {
         try {
