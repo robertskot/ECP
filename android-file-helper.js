@@ -215,6 +215,30 @@ window.AndroidFileHelper = {
   /**
    * Natywnie zamyka aktywnosc aplikacji Android (finishAffinity).
    */
+  async clearAppCache() {
+    if ('caches' in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      } catch (e) {}
+    }
+    if ('serviceWorker' in navigator) {
+      try {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      } catch (e) {}
+    }
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.clearAppCache === 'function') {
+        try {
+          await saf.clearAppCache();
+        } catch (e) {}
+      }
+    }
+    return true;
+  },
+
   async exitApp() {
     if (!this.isNative()) return false;
     const saf = this.getSafPlugin();
