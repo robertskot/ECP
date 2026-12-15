@@ -3258,6 +3258,11 @@
     }
 
     async function saveJsPdfDoc(doc, fileName) {
+      if (window.__ecpMailPdfCapture) {
+        window.__ecpMailPdfCapture.fileName = fileName;
+        window.__ecpMailPdfCapture.base64 = doc.output('datauristring');
+        return true;
+      }
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         const pdfBuffer = doc.output('arraybuffer');
         const res = await window.AndroidFileHelper.saveFile(fileName, pdfBuffer, 'application/pdf');
@@ -5496,6 +5501,23 @@
       return lines.join('\n');
     }
 
+    async function ecp163CapturePdfPayload(builderFn, fallbackFileName) {
+      const prevToast = window.showToast;
+      window.showToast = () => {};
+      window.__ecpMailPdfCapture = { fileName: fallbackFileName, base64: '' };
+      try {
+        await builderFn();
+        return {
+          fileName: window.__ecpMailPdfCapture.fileName || fallbackFileName,
+          base64: window.__ecpMailPdfCapture.base64,
+          mimeType: 'application/pdf'
+        };
+      } finally {
+        window.__ecpMailPdfCapture = null;
+        window.showToast = prevToast;
+      }
+    }
+
     async function ecp163BuildMonthFilePayload(mName, format) {
       const yr = appState.year;
       const safeMonth = stripPlDiacritics(mName);
@@ -5503,26 +5525,14 @@
       const empLabel = getEmployeeReportLabel();
 
       if (format === 'pdf') {
+        const rows = appState.months[mName] || [];
         const summary = calcMonthSummary(mName);
+        const colLabels = getRoundingColumnLabels();
         const fileName = appendEmployeeToFileName(`Raport_miesieczny_${safeMonth}_${yr}.pdf`);
-        const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-        const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
-        doc.text(stripPlDiacritics(`RAPORT MIESIECZNY - ${mName.toUpperCase()} ${yr}`), 10, 14);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.text(stripPlDiacritics(`Dni rob.: ${summary.workDaysCount} | Praca: ${minsToHHMM(summary.totalWorkedMins)} | Bilans: ${minsToHHMM(summary.monthBalanceMins, true)} | Przed ${sched.startStr}: ${minsToHHMM(summary.sumBefore8Mins)} | Po ${sched.endStr}: ${minsToHHMM(summary.sumAfter16Mins)}`), 10, 22);
-        let yPos = 30;
-        (summary.after16Rows || []).slice(0, 25).forEach((item) => {
-          doc.text(stripPlDiacritics(`${item.dateStr} (${item.dayName}) | wej ${item.inEffStr || '-'} - wyj ${item.outEffStr || '-'} | przed ${sched.startStr}: ${minsToHHMM(item.before8Mins)} | po ${sched.endStr}: ${minsToHHMM(item.after16Mins)}`), 10, yPos);
-          yPos += 6;
-        });
-        return {
-          fileName,
-          base64: doc.output('datauristring'),
-          mimeType: 'application/pdf'
-        };
+        return await ecp163CapturePdfPayload(
+          () => buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName),
+          fileName
+        );
       }
 
       const rows = appState.months[mName] || [];
@@ -5568,97 +5578,10 @@
 
       if (format === 'pdf') {
         const fileName = appendEmployeeToFileName(`Wykaz_przed8_po16_wyjscia_${safeMonth}_${yr}.pdf`);
-        const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-        const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-        const startX = 10;
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10.5);
-        doc.setFillColor(186, 230, 253);
-        doc.setDrawColor(100, 116, 139);
-        doc.setLineWidth(0.3);
-        doc.rect(startX, 8, 277, 13, 'F');
-        doc.rect(startX, 8, 277, 13, 'S');
-        doc.setTextColor(0, 0, 0);
-        doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PRZED ${sched.startHour} / PO ${sched.endStr} ORAZ ZGLOSZONYM WYJSCIEM W CZASIE PRACY`), startX + 3, 16);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setFillColor(248, 250, 252);
-        doc.rect(startX, 21.5, 277, 6.5, 'F');
-        doc.rect(startX, 21.5, 277, 6.5, 'S');
-        const subtitleLine = stripPlDiacritics(
-          `${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Okres: ${mName} ${yr} | Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()}`
+        return await ecp163CapturePdfPayload(
+          () => buildJsPdfFallback(mName, summary, colLabels, fileName),
+          fileName
         );
-        doc.text(subtitleLine, startX + 2.5, 25.5, { maxWidth: 272 });
-
-        const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), `Przed ${sched.startStr}`, `Po ${sched.endStr}`, 'Razem', 'Wyjscie w czasie pracy', 'Czas wyj.', 'Uwagi'];
-        const colWidths = [9, 20, 12, 26, 26, 19, 19, 19, 44, 17, 66];
-        let y = 30;
-        let hx = startX;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.2);
-        headers.forEach((h, i) => {
-          doc.setFillColor(186, 230, 253);
-          doc.rect(hx, y, colWidths[i], 7, 'F');
-          doc.rect(hx, y, colWidths[i], 7, 'S');
-          doc.text(String(h), hx + 1.2, y + 4.7);
-          hx += colWidths[i];
-        });
-        y += 7;
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.2);
-        const rowsList = summary.after16Rows || [];
-        if (rowsList.length === 0) {
-          doc.rect(startX, y, 277, 7, 'S');
-          doc.text('Brak wpisow w wybranym miesiacu.', startX + 3, y + 4.7);
-          y += 7;
-        } else {
-          rowsList.forEach((item) => {
-            if (y > 185) {
-              doc.addPage();
-              y = 14;
-            }
-            const outDesc = item.outingType && item.outingType !== 'Nie'
-              ? `${item.outingType}${item.outingOutTime || item.outingInTime ? ` (${item.outingOutTime || '?'}-${item.outingInTime || '?'})` : ''}`
-              : '-';
-            const cells = [
-              String(item.lp),
-              item.dateStr,
-              stripPlDiacritics(item.dayName),
-              item.inEffStr || '-',
-              item.outEffStr || '-',
-              minsToHHMM(item.before8Mins),
-              minsToHHMM(item.after16Mins),
-              minsToHHMM(item.totalExtraMins),
-              stripPlDiacritics(outDesc),
-              item.outingDurationMins > 0 ? minsToHHMM(item.outingDurationMins) : '0:00',
-              stripPlDiacritics(item.notes || '')
-            ];
-            let cx = startX;
-            cells.forEach((val, ci) => {
-              doc.rect(cx, y, colWidths[ci], 6.5, 'S');
-              doc.text(String(val).slice(0, ci === 10 ? 38 : (ci === 8 ? 26 : 16)), cx + 1.2, y + 4.4);
-              cx += colWidths[ci];
-            });
-            y += 6.5;
-          });
-        }
-
-        doc.setFont('helvetica', 'bold');
-        doc.rect(startX, y, 277, 7, 'S');
-        doc.text(
-          stripPlDiacritics(`RAZEM (${summary.after16DaysCount} dni): Przed ${sched.startStr}: ${minsToHHMM(summary.sumBefore8Mins)} | Po ${sched.endStr}: ${minsToHHMM(summary.sumAfter16Mins)} | Razem: ${minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins)} | Wyjscia: ${minsToHHMM(summary.sumReportOutingMins || 0)}`),
-          startX + 2.5,
-          y + 4.7
-        );
-
-        return {
-          fileName,
-          base64: doc.output('datauristring'),
-          mimeType: 'application/pdf'
-        };
       }
 
       const aoa = [
@@ -5720,6 +5643,15 @@
       const sched = getWorkScheduleCfg();
       const empLabel = getEmployeeReportLabel();
 
+      if (format === 'pdf') {
+        const data = collectAnnualStatsData();
+        const fileName = appendEmployeeToFileName(`Raport_caloroczny_${yr}.pdf`);
+        return await ecp163CapturePdfPayload(
+          () => buildAnnualReportJsPdf(data, fileName),
+          fileName
+        );
+      }
+
       let totWorkDays = 0, totWorked = 0, totBalance = 0, totBefore8 = 0, totAfter16 = 0;
       const perMonth = MONTHS_PL.map((mName) => {
         const s = calcMonthSummary(mName);
@@ -5730,28 +5662,6 @@
         totAfter16 += (s.sumAfter16Mins || 0);
         return { mName, s };
       });
-
-      if (format === 'pdf') {
-        const fileName = appendEmployeeToFileName(`Raport_roczny_${yr}.pdf`);
-        const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-        const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
-        doc.text(stripPlDiacritics(`RAPORT ROCZNY - ${yr}`), 10, 14);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.text(stripPlDiacritics(`Dni rob.: ${totWorkDays} | Praca: ${minsToHHMM(totWorked)} | Bilans: ${minsToHHMM(totBalance, true)} | Przed ${sched.startStr}: ${minsToHHMM(totBefore8)} | Po ${sched.endStr}: ${minsToHHMM(totAfter16)}`), 10, 22);
-        let yPos = 30;
-        perMonth.forEach(({ mName, s }) => {
-          doc.text(stripPlDiacritics(`${mName}: dni rob. ${s.workDaysCount} | praca ${minsToHHMM(s.totalWorkedMins)} | bilans ${minsToHHMM(s.monthBalanceMins, true)} | przed ${sched.startStr}: ${minsToHHMM(s.sumBefore8Mins || 0)} | po ${sched.endStr}: ${minsToHHMM(s.sumAfter16Mins || 0)}`), 10, yPos);
-          yPos += 5.5;
-        });
-        return {
-          fileName,
-          base64: doc.output('datauristring'),
-          mimeType: 'application/pdf'
-        };
-      }
 
       const wb = XLSX.utils.book_new();
       const rowsAoa = [
@@ -5841,10 +5751,10 @@
       try {
         const to = ecp163GetMailRecipient();
         const empName = (typeof getEmployeeName === 'function') ? String(getEmployeeName() || '').trim() : '';
+        const subject = empName ? `Godziny ${empName}` : 'Godziny';
 
         if (act.scope === 'annual') {
           const payload = await ecp163BuildAnnualFilePayload(format);
-          const subject = `Raport roczny ECP – ${act.year}${empName ? ' – ' + empName : ''}`;
           const body = ecp163BuildBodyText('', format, true, act.year);
           if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
             await window.AndroidFileHelper.sendReportEmail({
@@ -5863,7 +5773,6 @@
 
         if (act.scope === 'after16') {
           const payload = await ecp163BuildAfter16FilePayload(act.monthName, format);
-          const subject = `Wykaz przed 8 / po 16:00 i wyjścia ECP – ${act.monthName} ${act.year}${empName ? ' – ' + empName : ''}`;
           const body = ecp163BuildBodyText(act.monthName, format, false, act.year);
           if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
             await window.AndroidFileHelper.sendReportEmail({
@@ -5885,7 +5794,6 @@
         }
 
         const payload = await ecp163BuildMonthFilePayload(act.monthName, format);
-        const subject = `Raport miesięczny ECP – ${act.monthName} ${act.year}${empName ? ' – ' + empName : ''}`;
         const body = ecp163BuildBodyText(act.monthName, format, false, act.year);
         if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
           await window.AndroidFileHelper.sendReportEmail({
