@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.6.8" />
+  <meta name="app-version" content="1.6.9" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -425,7 +425,7 @@
         </div>
       </div>
 
-      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.6.8) -->
+      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.6.9) -->
       <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
         <button type="button" onclick="ecp163OpenAnnualMailChoice()" class="w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
           📧 Wyślij raport roczny e-mailem
@@ -516,7 +516,7 @@
           </div>
         </div>
 
-        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.6.8) -->
+        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.6.9) -->
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -628,7 +628,7 @@
         />
       </div>
 
-      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.6.8 MAIL EXTENSION) -->
+      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.6.9 MAIL EXTENSION) -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
           <label for="moreMailRecipientInput" class="block text-xs font-bold text-[#041E49]">✉️ Adres e-mail do wysyłki raportów</label>
@@ -775,7 +775,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.6.8</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.6.9</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -5098,13 +5098,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.6.8) ---
-    const APP_VERSION = '1.6.8';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.6.9) ---
+    const APP_VERSION = '1.6.9';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.6.8';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.6.8.apk';
+    const TARGET_RELEASE_VERSION = '1.6.9';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.6.9.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5454,7 +5454,7 @@
       setTimeout(hideSplash, 2500);
     })();
   
-    // --- ADDED FOR v1.6.8: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
+    // --- ADDED FOR v1.6.9: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
     const ECP_163_MAIL_TO_KEY = 'ecp_163_mail_recipient';
     const ECP_163_CLOSED_MONTHS_KEY = 'ecp_163_closed_months';
     let ecp163PendingMail = null;
@@ -5853,7 +5853,7 @@
       setTimeout(ecp163RefreshStatusBadge, 120);
     });
 
-    // --- ADDED FOR v1.6.8: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
+    // --- ADDED FOR v1.6.9: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
     (async function ecp166PostUpdateRefresh() {
       const VER_KEY = 'ecp_last_launched_app_version';
       try {
@@ -5907,9 +5907,109 @@
         }
       } catch (e) {}
     })();
+
+    // --- ADDED FOR v1.6.9: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
+    (async function ecp169AutoCheckAndRefreshCacheOnOpen() {
+      const SESSION_CHECK_KEY = 'ecp_169_checked_on_open';
+      const RELOADED_VER_KEY = 'ecp_169_auto_reloaded_ver';
+      try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        if (sessionStorage.getItem(SESSION_CHECK_KEY) === APP_VERSION) return;
+        sessionStorage.setItem(SESSION_CHECK_KEY, APP_VERSION);
+
+        let remoteVer = null;
+        let remoteHtmlText = null;
+
+        try {
+          const releaseInfo = await fetchReleaseApkInfo(5000);
+          if (releaseInfo && releaseInfo.version) {
+            remoteVer = releaseInfo.version;
+          }
+        } catch (e) {}
+
+        try {
+          const baseUrl = REMOTE_APP_URL.split('?')[0];
+          const bust = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          const res = await fetch(`${baseUrl}?open_check=${bust}`, {
+            cache: 'no-store',
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Pragma': 'no-cache'
+            }
+          });
+          if (res && res.ok) {
+            remoteHtmlText = await res.text();
+            const htmlVer = extractVersionFromHtml(remoteHtmlText);
+            if (!remoteVer || (htmlVer && compareVersions(htmlVer, remoteVer) > 0)) {
+              remoteVer = htmlVer || remoteVer;
+            }
+          }
+        } catch (e) {}
+
+        if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
+          if (sessionStorage.getItem(RELOADED_VER_KEY) === remoteVer) return;
+          sessionStorage.setItem(RELOADED_VER_KEY, remoteVer);
+
+          const targetCacheName = `ewidencja-czasu-pracy-v${remoteVer.replace(/\./g, '-')}-offline`;
+          if ('caches' in window) {
+            try {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k)));
+              const cache = await caches.open(targetCacheName);
+              const baseUrl = REMOTE_APP_URL.split('?')[0];
+              const baseDir = baseUrl.slice(0, baseUrl.lastIndexOf('/') + 1);
+              const assetsToRefresh = [
+                './',
+                './index.html',
+                './android-file-helper.js',
+                './manifest.json',
+                './icon-192.png',
+                './icon-512.png',
+                './logo-ecp.png',
+                './sw.js'
+              ];
+              if (remoteHtmlText) {
+                try {
+                  await cache.put('./index.html', new Response(remoteHtmlText, {
+                    status: 200,
+                    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+                  }));
+                } catch (e) {}
+              }
+              await Promise.allSettled(
+                assetsToRefresh.map(async (rel) => {
+                  const fullUrl = rel === './' || rel === './index.html'
+                    ? `${baseUrl}?refresh=${Date.now()}`
+                    : `${baseDir}${rel.replace(/^\.\//, '')}?refresh=${Date.now()}`;
+                  const r = await fetch(fullUrl, { cache: 'no-store' });
+                  if (r && r.ok) {
+                    await cache.put(rel, r.clone());
+                  }
+                })
+              );
+            } catch (e) {}
+          }
+
+          if ('serviceWorker' in navigator) {
+            try {
+              const reg = await navigator.serviceWorker.getRegistration();
+              if (reg) await reg.update();
+            } catch (e) {}
+          }
+
+          try {
+            if (typeof saveStateToLocalStorage === 'function') saveStateToLocalStorage();
+          } catch (e) {}
+
+          const url = new URL(window.location.href);
+          url.searchParams.set('v_refresh', `${remoteVer}_${Date.now()}`);
+          window.location.replace(url.toString());
+        }
+      } catch (e) {}
+    })();
 </script>
 
-  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.6.8) -->
+  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.6.9) -->
   <div id="ecp163MailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecp163CloseMailModal()">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl border border-[#DCE3F0]">
       <div class="text-sm font-bold text-[#041E49]">Wybierz format załącznika</div>
