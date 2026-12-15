@@ -234,6 +234,10 @@ window.AndroidFileHelper = {
    */
   async sendReportEmail({ to = '', subject = '', body = '', fileName = 'Raport_ECP.xlsx', data = '', mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) {
     const cleanBase64 = this.toCleanBase64(data);
+    if (!cleanBase64) {
+      throw new Error('Brak zawartości pliku załącznika');
+    }
+
     if (this.isNative()) {
       const saf = this.getSafPlugin();
       if (!saf || typeof saf.sendMailWithAttachment !== 'function') {
@@ -249,16 +253,20 @@ window.AndroidFileHelper = {
       });
     }
 
-    // Fallback w przegladarce: pobiera plik i otwiera mailto:
+    // Fallback w przeglądarce: zapisuje plik (.pdf lub .xlsx) i otwiera klienta poczty
+    const bytes = new Uint8Array(this.base64ToArrayBuffer(cleanBase64));
+    const blob = new Blob([bytes], { type: mimeType });
+    const blobUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = `data:${mimeType};base64,${cleanBase64}`;
+    link.href = blobUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
 
-    const mailtoUrl = `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent((body || '') + '\n\n[Załącznik pobrano jako: ' + fileName + ']')}`;
+    const mailtoUrl = `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
     window.location.href = mailtoUrl;
-    return { success: true, fallback: true };
+    return { success: true, fallback: true, fileName };
   },
 };
