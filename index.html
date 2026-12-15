@@ -5751,9 +5751,9 @@
       try {
         const to = ecp163GetMailRecipient();
         const empName = (typeof getEmployeeName === 'function') ? String(getEmployeeName() || '').trim() : '';
-        const subject = empName ? `Godziny ${empName}` : 'Godziny';
 
         if (act.scope === 'annual') {
+          const subject = empName ? `Podsumowanie roku ${empName}` : 'Podsumowanie roku';
           const payload = await ecp163BuildAnnualFilePayload(format);
           const body = ecp163BuildBodyText('', format, true, act.year);
           if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
@@ -5772,6 +5772,7 @@
         }
 
         if (act.scope === 'after16') {
+          const subject = empName ? `Godziny ${empName}` : 'Godziny';
           const payload = await ecp163BuildAfter16FilePayload(act.monthName, format);
           const body = ecp163BuildBodyText(act.monthName, format, false, act.year);
           if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
@@ -5793,6 +5794,7 @@
           ecp163MarkClosed(act.year, act.monthName);
         }
 
+        const subject = empName ? `Podsumowanie miesiąca ${empName}` : 'Podsumowanie miesiąca';
         const payload = await ecp163BuildMonthFilePayload(act.monthName, format);
         const body = ecp163BuildBodyText(act.monthName, format, false, act.year);
         if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
