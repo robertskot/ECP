@@ -524,23 +524,48 @@ public class NativeFileSAFPlugin extends Plugin {
             String body = call.getString("body", "");
             String fileName = call.getString("fileName", "Raport_ECP.xlsx");
             String mimeType = call.getString("mimeType", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            String b64 = call.getString("base64", "");
+            String rawData = call.getString("base64", "");
+            if (rawData == null || rawData.isEmpty()) {
+                rawData = call.getString("data", "");
+            }
+
+            if (rawData != null && rawData.contains(",")) {
+                rawData = rawData.substring(rawData.indexOf(",") + 1);
+            }
+            if (rawData != null) {
+                rawData = rawData.replaceAll("\\s+", "");
+            }
+
+            if (rawData == null || rawData.isEmpty()) {
+                call.reject("Brak danych pliku załącznika");
+                return;
+            }
+
+            byte[] bytes = Base64.decode(rawData, Base64.DEFAULT);
+            if (bytes == null || bytes.length == 0) {
+                call.reject("Pusty plik załącznika");
+                return;
+            }
 
             File cacheDir = new File(ctx.getCacheDir(), "mail_reports");
-            if (!cacheDir.exists()) {
-                cacheDir.mkdirs();
+            if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+                call.reject("Nie udało się utworzyć katalogu załączników");
+                return;
             }
 
             String safeName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
-            if (safeName.isEmpty()) safeName = "Raport_ECP.xlsx";
+            if (safeName.isEmpty()) {
+                safeName = mimeType.contains("pdf") ? "Raport_ECP.pdf" : "Raport_ECP.xlsx";
+            }
             File outFile = new File(cacheDir, safeName);
+            try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
+                fos.write(bytes);
+                fos.flush();
+            }
 
-            if (b64 != null && !b64.isEmpty()) {
-                byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-                try (FileOutputStream fos = new FileOutputStream(outFile, false)) {
-                    fos.write(bytes);
-                    fos.flush();
-                }
+            if (!outFile.exists() || outFile.length() == 0) {
+                call.reject("Nie zapisano pliku załącznika na dysku");
+                return;
             }
 
             String authority = ctx.getPackageName() + ".fileprovider";
@@ -554,21 +579,29 @@ public class NativeFileSAFPlugin extends Plugin {
             sendIntent.putExtra(Intent.EXTRA_SUBJECT, subject);
             sendIntent.putExtra(Intent.EXTRA_TEXT, body);
             sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+            sendIntent.putExtra(Intent.EXTRA_TITLE, safeName);
+            sendIntent.setClipData(android.content.ClipData.newRawUri(safeName, contentUri));
             sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-            // Grant read permission explicitly to potential mail/share targets
             java.util.List<android.content.pm.ResolveInfo> resInfos =
-                ctx.getPackageManager().queryIntentActivities(sendIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
-            for (android.content.pm.ResolveInfo ri : resInfos) {
-                if (ri != null && ri.activityInfo != null) {
-                    ctx.grantUriPermission(ri.activityInfo.packageName, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                ctx.getPackageManager().queryIntentActivities(sendIntent, 0);
+            if (resInfos != null) {
+                for (android.content.pm.ResolveInfo ri : resInfos) {
+                    if (ri != null && ri.activityInfo != null) {
+                        ctx.grantUriPermission(
+                            ri.activityInfo.packageName,
+                            contentUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        );
+                    }
                 }
             }
 
             Intent chooser = Intent.createChooser(sendIntent, "Wyślij raport e-mailem");
+            chooser.setClipData(android.content.ClipData.newRawUri(safeName, contentUri));
             chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
             if (act != null) {
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 act.startActivity(chooser);
             } else {
                 chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -578,9 +611,10 @@ public class NativeFileSAFPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("success", true);
             ret.put("fileName", safeName);
+            ret.put("bytesWritten", bytes.length);
             call.resolve(ret);
         } catch (Throwable e) {
-            call.reject("Błąd uruchamiania klienta poczty: " + e.getMessage());
+            call.reject("Błąd wysyłki załącznika e-mail: " + e.getMessage());
         }
     }
 }
