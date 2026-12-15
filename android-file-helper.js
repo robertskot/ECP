@@ -229,15 +229,12 @@ window.AndroidFileHelper = {
     }
     return false;
   }
-  /**
-   * Uruchamia natywny klient poczty / udostepniania z zalaczonym plikiem raportu.
-   */
+  ,
   async sendReportEmail({ to = '', subject = '', body = '', fileName = 'Raport_ECP.xlsx', data = '', mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) {
     const cleanBase64 = this.toCleanBase64(data);
     if (!cleanBase64) {
       throw new Error('Brak zawartości pliku załącznika');
     }
-
     if (this.isNative()) {
       const saf = this.getSafPlugin();
       if (!saf || typeof saf.sendMailWithAttachment !== 'function') {
@@ -252,21 +249,17 @@ window.AndroidFileHelper = {
         base64: cleanBase64
       });
     }
-
-    // Fallback w przeglądarce: zapisuje plik (.pdf lub .xlsx) i otwiera klienta poczty
     const bytes = new Uint8Array(this.base64ToArrayBuffer(cleanBase64));
     const blob = new Blob([bytes], { type: mimeType });
-    const blobUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-
-    const mailtoUrl = `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
-    window.location.href = mailtoUrl;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    window.location.href = `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
     return { success: true, fallback: true, fileName };
-  },
+  }
 };

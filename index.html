@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.6.8" />
+  <meta name="app-version" content="1.6.4" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -422,10 +422,14 @@
           <button type="button" onclick="exportAnnualReportPdf()" class="py-2.5 px-3 rounded-xl bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-xs font-bold text-center active:scale-95 transition">
             📄 Raport roczny (.pdf)
           </button>
-          <button type="button" onclick="ecpOpenAnnualSendFormatChoice()" class="mt-2 w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
-            📧 Wyślij raport roczny / koniec roku
-          </button>
         </div>
+      </div>
+
+      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.6.4) -->
+      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
+        <button type="button" onclick="ecp163OpenAnnualMailChoice()" class="w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
+          📧 Wyślij raport roczny e-mailem
+        </button>
       </div>
     </section>
 
@@ -470,26 +474,6 @@
           </div>
         </div>
 
-        <!-- Mail Report & Month Closing Card (v1.6.8) -->
-        <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-[#041E49]">✉️ Wysyłka raportu e-mailem</h3>
-              <p class="text-[11px] text-[#444746]">Adres odbiorcy ustawisz w menu <strong>⋮ Więcej</strong></p>
-            </div>
-            <span id="ecpMonthCloseStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F1F5F9] text-[#334155]">Miesiąc otwarty</span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="ecpOpenSendFormatChoice(false)" class="px-3.5 py-2 rounded-xl bg-[#041E49] text-white text-xs font-bold active:scale-95 transition">
-              ✅ Zamknij miesiąc i wyślij
-            </button>
-            <button type="button" onclick="ecpOpenSendFormatChoice(true)" class="px-3.5 py-2 rounded-xl bg-[#E8F0FE] text-[#041E49] border border-[#C2D7FA] text-xs font-bold active:scale-95 transition">
-              📤 Wyślij
-            </button>
-          </div>
-        </div>
-
         <!-- Dedicated Exportable Report Table: After 16:00 & Early Start -->
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -526,6 +510,25 @@
               </thead>
               <tbody id="after16Tbody"></tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.6.4) -->
+        <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-[#041E49]">✉️ Wysyłka raportu e-mailem</h3>
+              <p class="text-[11px] text-[#444746]">Adres odbiorcy ustawisz w zakładce <strong>Więcej</strong></p>
+            </div>
+            <span id="ecp163MonthStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F1F5F9] text-[#334155]">Miesiąc otwarty</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="ecp163OpenMonthMailChoice(false)" class="px-3.5 py-2 rounded-xl bg-[#041E49] text-white text-xs font-bold active:scale-95 transition">
+              ✅ Zamknij miesiąc i wyślij
+            </button>
+            <button type="button" onclick="ecp163OpenMonthMailChoice(true)" class="px-3.5 py-2 rounded-xl bg-[#E8F0FE] text-[#041E49] border border-[#C2D7FA] text-xs font-bold active:scale-95 transition">
+              📤 Wyślij
+            </button>
           </div>
         </div>
       </div>
@@ -622,17 +625,17 @@
         />
       </div>
 
-      <!-- MAIL RECIPIENT SETTING CARD (IN MORE MENU) -->
+      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.6.4 MAIL EXTENSION) -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
           <label for="moreMailRecipientInput" class="block text-xs font-bold text-[#041E49]">✉️ Adres e-mail do wysyłki raportów</label>
-          <div class="text-[11px] text-[#444746]">Na ten adres będą kierowane raporty miesięczne, wykazy i raport roczny</div>
+          <div class="text-[11px] text-[#444746]">Używany do wysyłki raportów miesięcznych, wykazu i raportu rocznego</div>
         </div>
         <input
           type="email"
           id="moreMailRecipientInput"
           placeholder="np. kadry@firma.pl"
-          oninput="ecpSaveRecipientFromMore(this.value)"
+          oninput="ecp163SaveMailRecipient(this.value)"
           class="w-full py-2 px-3 rounded-xl bg-white border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]"
         />
       </div>
@@ -772,7 +775,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.6.8</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.6.4</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -5030,8 +5033,6 @@
       if (show) {
         const empInput = document.getElementById('employeeNameInput');
         if (empInput) empInput.value = getEmployeeName();
-        const mailInput = document.getElementById('moreMailRecipientInput');
-        if (mailInput) mailInput.value = ecpGetRecipientEmail();
         syncWorkScheduleControlsUI();
         const quotaSel = document.getElementById('vacationQuotaSelect');
         if (quotaSel) quotaSel.value = String(getVacationQuota());
@@ -5091,13 +5092,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.6.8) ---
-    const APP_VERSION = '1.6.8';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.6.4) ---
+    const APP_VERSION = '1.6.4';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.6.8';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.6.8.apk';
+    const TARGET_RELEASE_VERSION = '1.6.4';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.6.4.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5408,32 +5409,31 @@
       });
       setTimeout(hideSplash, 2500);
     })();
-  </script>
-  <script>
-    // --- MAIL REPORTS, MONTH CLOSE CONFIRMATION & YEAR-END REPORT (v1.6.8) ---
-    const ECP_MAIL_TO_KEY = 'ecp_mail_recipient_v167';
-    const ECP_CLOSED_MONTHS_KEY = 'ecp_closed_months_v167';
-    let ecpPendingMailAction = null;
+  
+    // --- ADDED FOR v1.6.4: MAIL REPORTS WITH PDF/XLSX CHOICE & RECIPIENT IN "WIĘCEJ" ---
+    const ECP_163_MAIL_TO_KEY = 'ecp_163_mail_recipient';
+    const ECP_163_CLOSED_MONTHS_KEY = 'ecp_163_closed_months';
+    let ecp163PendingMail = null;
 
-    function ecpGetRecipientEmail() {
+    function ecp163GetMailRecipient() {
       try {
-        return String(localStorage.getItem(ECP_MAIL_TO_KEY) || '').trim();
+        return String(localStorage.getItem(ECP_163_MAIL_TO_KEY) || '').trim();
       } catch (e) {
         return '';
       }
     }
 
-    function ecpSaveRecipientFromMore(val) {
+    function ecp163SaveMailRecipient(val) {
       const clean = String(val || '').trim();
       try {
-        localStorage.setItem(ECP_MAIL_TO_KEY, clean);
+        localStorage.setItem(ECP_163_MAIL_TO_KEY, clean);
       } catch (e) {}
       return clean;
     }
 
-    function ecpGetClosedMonths() {
+    function ecp163GetClosedSet() {
       try {
-        const raw = localStorage.getItem(ECP_CLOSED_MONTHS_KEY);
+        const raw = localStorage.getItem(ECP_163_CLOSED_MONTHS_KEY);
         const arr = raw ? JSON.parse(raw) : [];
         return new Set(Array.isArray(arr) ? arr : []);
       } catch (e) {
@@ -5441,65 +5441,49 @@
       }
     }
 
-    function ecpMarkMonthClosed(yearVal, monthName) {
-      const set = ecpGetClosedMonths();
-      set.add(`${yearVal}__${monthName}`);
+    function ecp163MarkClosed(yearVal, monthName) {
+      const s = ecp163GetClosedSet();
+      s.add(`${yearVal}__${monthName}`);
       try {
-        localStorage.setItem(ECP_CLOSED_MONTHS_KEY, JSON.stringify(Array.from(set)));
+        localStorage.setItem(ECP_163_CLOSED_MONTHS_KEY, JSON.stringify(Array.from(s)));
       } catch (e) {}
-      ecpRefreshMailUi();
+      ecp163RefreshStatusBadge();
     }
 
-    function ecpIsLastDayOfMonth(d = new Date()) {
-      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      return d.getDate() === last;
-    }
-
-    function ecpRefreshMailUi() {
-      const moreInput = document.getElementById('moreMailRecipientInput');
-      const rec = ecpGetRecipientEmail();
-      if (moreInput && document.activeElement !== moreInput && moreInput.value !== rec) {
-        moreInput.value = rec;
+    function ecp163RefreshStatusBadge() {
+      const inp = document.getElementById('moreMailRecipientInput');
+      const saved = ecp163GetMailRecipient();
+      if (inp && document.activeElement !== inp && inp.value !== saved) {
+        inp.value = saved;
       }
-      const badge = document.getElementById('ecpMonthCloseStatusBadge');
-      if (badge) {
-        const mName = (typeof appState !== 'undefined' && appState.activeTab !== 'Podsumowanie Roczne')
-          ? appState.activeTab
-          : MONTHS_PL[new Date().getMonth()];
-        const yr = (typeof appState !== 'undefined' && appState.year) ? appState.year : new Date().getFullYear();
-        const isClosed = ecpGetClosedMonths().has(`${yr}__${mName}`);
-        if (isClosed) {
-          badge.textContent = `Zamknięty (${mName} ${yr})`;
+      const badge = document.getElementById('ecp163MonthStatusBadge');
+      if (badge && typeof appState !== 'undefined' && typeof MONTHS_PL !== 'undefined') {
+        const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
+        const closed = ecp163GetClosedSet().has(`${appState.year}__${mName}`);
+        if (closed) {
+          badge.textContent = `Zamknięty (${mName} ${appState.year})`;
           badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]';
         } else {
-          badge.textContent = `Otwarty (${mName} ${yr})`;
+          badge.textContent = `Otwarty (${mName} ${appState.year})`;
           badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F1F5F9] text-[#334155]';
         }
       }
     }
 
-    function ecpGetSenderFullName() {
-      if (typeof getEmployeeName === 'function') {
-        const n = String(getEmployeeName() || '').trim();
-        if (n) return n;
-      }
-      return '';
-    }
-
-    function ecpBuildMinimalMailBody(format) {
-      const fmtLabel = format === 'pdf' ? 'PDF' : 'xlsx';
-      const fullName = ecpGetSenderFullName();
+    function ecp163BuildBodyText(format) {
+      const fmtText = format === 'pdf' ? 'PDF' : 'xlsx';
+      const empName = (typeof getEmployeeName === 'function') ? String(getEmployeeName() || '').trim() : '';
       const lines = [
         'Dzień dobry,',
-        `Informuję, że w załączniku wysyłam raport w postaci ${fmtLabel}.`
+        `Informuję, że w załączniku wysyłam raport w postaci ${fmtText}.`
       ];
-      if (fullName) {
-        lines.push(fullName);
+      if (empName) {
+        lines.push(empName);
       }
       return lines.join('\n');
     }
 
-    async function ecpBuildMonthAttachment(mName, format) {
+    async function ecp163BuildMonthFilePayload(mName, format) {
       const yr = appState.year;
       const safeMonth = stripPlDiacritics(mName);
       const sched = getWorkScheduleCfg();
@@ -5562,25 +5546,34 @@
       };
     }
 
-    async function ecpBuildAnnualAttachment(format) {
+    async function ecp163BuildAnnualFilePayload(format) {
       const yr = appState.year;
-      const data = collectAnnualStatsData();
-      const t = data.totals;
       const sched = getWorkScheduleCfg();
       const empLabel = getEmployeeReportLabel();
 
+      let totWorkDays = 0, totWorked = 0, totBalance = 0, totBefore8 = 0, totAfter16 = 0;
+      const perMonth = MONTHS_PL.map((mName) => {
+        const s = calcMonthSummary(mName);
+        totWorkDays += s.workDaysCount;
+        totWorked += s.totalWorkedMins;
+        totBalance += s.monthBalanceMins;
+        totBefore8 += (s.sumBefore8Mins || 0);
+        totAfter16 += (s.sumAfter16Mins || 0);
+        return { mName, s };
+      });
+
       if (format === 'pdf') {
-        const fileName = appendEmployeeToFileName(`Raport_roczny_koniec_roku_${yr}.pdf`);
+        const fileName = appendEmployeeToFileName(`Raport_roczny_${yr}.pdf`);
         const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
         const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(12);
-        doc.text(stripPlDiacritics(`RAPORT ROCZNY / KONIEC ROKU - ${yr}`), 10, 14);
+        doc.text(stripPlDiacritics(`RAPORT ROCZNY - ${yr}`), 10, 14);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
-        doc.text(stripPlDiacritics(`Dni rob.: ${t.totWorkDays} | Praca: ${minsToHHMM(t.totWorked)} | Bilans: ${minsToHHMM(t.totBalance, true)} | Przed ${sched.startStr}: ${minsToHHMM(t.totBefore8 || 0)} | Po ${sched.endStr}: ${minsToHHMM(t.totAfter16 || 0)}`), 10, 22);
+        doc.text(stripPlDiacritics(`Dni rob.: ${totWorkDays} | Praca: ${minsToHHMM(totWorked)} | Bilans: ${minsToHHMM(totBalance, true)} | Przed ${sched.startStr}: ${minsToHHMM(totBefore8)} | Po ${sched.endStr}: ${minsToHHMM(totAfter16)}`), 10, 22);
         let yPos = 30;
-        data.perMonth.forEach(({ mName, s }) => {
+        perMonth.forEach(({ mName, s }) => {
           doc.text(stripPlDiacritics(`${mName}: dni rob. ${s.workDaysCount} | praca ${minsToHHMM(s.totalWorkedMins)} | bilans ${minsToHHMM(s.monthBalanceMins, true)} | przed ${sched.startStr}: ${minsToHHMM(s.sumBefore8Mins || 0)} | po ${sched.endStr}: ${minsToHHMM(s.sumAfter16Mins || 0)}`), 10, yPos);
           yPos += 5.5;
         });
@@ -5593,12 +5586,12 @@
 
       const wb = XLSX.utils.book_new();
       const rowsAoa = [
-        [`RAPORT ROCZNY / KONIEC ROKU – ${yr}`],
-        [empLabel ? `Pracownik: ${empLabel}` : `Ewidencja Czasu Pracy ${yr}`],
+        [`RAPORT ROCZNY – ${yr}`],
+        [empLabel ? empLabel : `Ewidencja Czasu Pracy ${yr}`],
         [],
         ['Miesiąc', 'Dni rob.', 'Przepracowane [hh:mm]', 'Bilans [hh:mm]', `Przed ${sched.startStr} [hh:mm]`, `Po ${sched.endStr} [hh:mm]`]
       ];
-      data.perMonth.forEach(({ mName, s }) => {
+      perMonth.forEach(({ mName, s }) => {
         rowsAoa.push([
           mName,
           s.workDaysCount,
@@ -5610,16 +5603,16 @@
       });
       rowsAoa.push([
         `RAZEM ${yr}`,
-        t.totWorkDays,
-        minsToHHMM(t.totWorked),
-        minsToHHMM(t.totBalance, true),
-        minsToHHMM(t.totBefore8 || 0),
-        minsToHHMM(t.totAfter16 || 0)
+        totWorkDays,
+        minsToHHMM(totWorked),
+        minsToHHMM(totBalance, true),
+        minsToHHMM(totBefore8),
+        minsToHHMM(totAfter16)
       ]);
       const ws = XLSX.utils.aoa_to_sheet(rowsAoa);
       XLSX.utils.book_append_sheet(wb, ws, `Raport_roczny_${yr}`.slice(0, 31));
       const b64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
-      const fileName = appendEmployeeToFileName(`Raport_roczny_koniec_roku_${yr}.xlsx`);
+      const fileName = appendEmployeeToFileName(`Raport_roczny_${yr}.xlsx`);
       return {
         fileName,
         base64: b64,
@@ -5627,62 +5620,53 @@
       };
     }
 
-    function ecpOpenSendFormatChoice(manualOnly = false) {
+    function ecp163OpenMonthMailChoice(manualOnly = false) {
       const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
       const yr = appState.year;
       if (!manualOnly) {
-        const isMonthEnd = ecpIsLastDayOfMonth(new Date());
-        const alreadyClosed = ecpGetClosedMonths().has(`${yr}__${mName}`);
-        let confirmMsg = `Potwierdzić zamknięcie miesiąca ${mName} ${yr} i przejść do wyboru formatu wysyłki?`;
-        if (!isMonthEnd) {
-          confirmMsg += '\n\nUwaga: dzisiaj nie jest ostatni dzień miesiąca. Czy mimo to zamknąć ten miesiąc?';
-        }
-        if (alreadyClosed) {
-          confirmMsg += '\n\nTen miesiąc został już wcześniej oznaczony jako zamknięty.';
-        }
-        if (!window.confirm(confirmMsg)) {
-          return;
-        }
+        const d = new Date();
+        const isLastDay = d.getDate() === new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        const alreadyClosed = ecp163GetClosedSet().has(`${yr}__${mName}`);
+        let msg = `Potwierdzić zamknięcie miesiąca ${mName} ${yr} i przejść do wyboru formatu załącznika?`;
+        if (!isLastDay) msg += '\n\nUwaga: dzisiaj nie jest ostatni dzień miesiąca.';
+        if (alreadyClosed) msg += '\n\nTen miesiąc jest już oznaczony jako zamknięty.';
+        if (!window.confirm(msg)) return;
       }
-      ecpPendingMailAction = { scope: 'month', monthName: mName, year: yr, closeMonth: !manualOnly };
-      const sub = document.getElementById('ecpMailFormatModalSubtitle');
-      if (sub) {
-        sub.textContent = `Raport miesięczny: ${mName} ${yr} — wybierz PDF lub xlsx`;
-      }
-      const modal = document.getElementById('ecpMailFormatModal');
+      ecp163PendingMail = { scope: 'month', monthName: mName, year: yr, closeMonth: !manualOnly };
+      const sub = document.getElementById('ecp163MailFormatSubtitle');
+      if (sub) sub.textContent = `Raport miesięczny: ${mName} ${yr} — wybierz PDF lub xlsx`;
+      const modal = document.getElementById('ecp163MailFormatModal');
       if (modal) modal.classList.remove('hidden');
     }
 
-    function ecpOpenAnnualSendFormatChoice() {
+    function ecp163OpenAnnualMailChoice() {
       const yr = appState.year;
-      ecpPendingMailAction = { scope: 'annual', year: yr, closeMonth: false };
-      const sub = document.getElementById('ecpMailFormatModalSubtitle');
-      if (sub) {
-        sub.textContent = `Raport roczny / koniec roku ${yr} — wybierz PDF lub xlsx`;
-      }
-      const modal = document.getElementById('ecpMailFormatModal');
+      ecp163PendingMail = { scope: 'annual', year: yr, closeMonth: false };
+      const sub = document.getElementById('ecp163MailFormatSubtitle');
+      if (sub) sub.textContent = `Raport roczny ${yr} — wybierz PDF lub xlsx`;
+      const modal = document.getElementById('ecp163MailFormatModal');
       if (modal) modal.classList.remove('hidden');
     }
 
-    function ecpCloseFormatModal() {
-      const modal = document.getElementById('ecpMailFormatModal');
+    function ecp163CloseMailModal() {
+      const modal = document.getElementById('ecp163MailFormatModal');
       if (modal) modal.classList.add('hidden');
-      ecpPendingMailAction = null;
+      ecp163PendingMail = null;
     }
 
-    async function ecpConfirmAndExecuteSend(format) {
-      const action = ecpPendingMailAction;
-      ecpCloseFormatModal();
-      if (!action) return;
+    async function ecp163SendWithFormat(format) {
+      const act = ecp163PendingMail;
+      ecp163CloseMailModal();
+      if (!act) return;
 
       try {
-        const to = ecpGetRecipientEmail();
-        const fullName = ecpGetSenderFullName();
-        const body = ecpBuildMinimalMailBody(format);
+        const to = ecp163GetMailRecipient();
+        const body = ecp163BuildBodyText(format);
+        const empName = (typeof getEmployeeName === 'function') ? String(getEmployeeName() || '').trim() : '';
 
-        if (action.scope === 'annual') {
-          const payload = await ecpBuildAnnualAttachment(format);
-          const subject = `Raport roczny ECP – ${action.year}${fullName ? ' – ' + fullName : ''}`;
+        if (act.scope === 'annual') {
+          const payload = await ecp163BuildAnnualFilePayload(format);
+          const subject = `Raport roczny ECP – ${act.year}${empName ? ' – ' + empName : ''}`;
           if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
             await window.AndroidFileHelper.sendReportEmail({
               to,
@@ -5692,19 +5676,18 @@
               data: payload.base64,
               mimeType: payload.mimeType
             });
-            if (typeof showToast === 'function') showToast(`Otwarto klienta poczty (${format.toUpperCase()})`);
           } else {
             window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
           }
           return;
         }
 
-        if (action.closeMonth) {
-          ecpMarkMonthClosed(action.year, action.monthName);
+        if (act.closeMonth) {
+          ecp163MarkClosed(act.year, act.monthName);
         }
 
-        const payload = await ecpBuildMonthAttachment(action.monthName, format);
-        const subject = `Raport miesięczny ECP – ${action.monthName} ${action.year}${fullName ? ' – ' + fullName : ''}`;
+        const payload = await ecp163BuildMonthFilePayload(act.monthName, format);
+        const subject = `Raport miesięczny ECP – ${act.monthName} ${act.year}${empName ? ' – ' + empName : ''}`;
         if (window.AndroidFileHelper && typeof window.AndroidFileHelper.sendReportEmail === 'function') {
           await window.AndroidFileHelper.sendReportEmail({
             to,
@@ -5714,35 +5697,33 @@
             data: payload.base64,
             mimeType: payload.mimeType
           });
-          if (typeof showToast === 'function') showToast(`Otwarto klienta poczty (${format.toUpperCase()})`);
         } else {
           window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
         }
       } catch (err) {
-        if (typeof showToast === 'function') showToast('Błąd wysyłki maila: ' + (err && err.message ? err.message : err));
+        if (typeof showToast === 'function') showToast('Błąd wysyłki e-mail: ' + (err && err.message ? err.message : err));
       }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      setTimeout(ecpRefreshMailUi, 100);
+      setTimeout(ecp163RefreshStatusBadge, 120);
     });
+</script>
 
-  </script>
-
-  <!-- MAIL FORMAT CHOICE MODAL (PDF / XLSX) -->
-  <div id="ecpMailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecpCloseFormatModal()">
+  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.6.4) -->
+  <div id="ecp163MailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecp163CloseMailModal()">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl border border-[#DCE3F0]">
-      <div class="text-sm font-bold text-[#041E49]">Wybierz format raportu do wysłania</div>
-      <div id="ecpMailFormatModalSubtitle" class="text-xs text-[#444746]">W jakiej postaci wysłać załącznik?</div>
+      <div class="text-sm font-bold text-[#041E49]">Wybierz format załącznika</div>
+      <div id="ecp163MailFormatSubtitle" class="text-xs text-[#444746]">W jakiej postaci wysłać raport?</div>
       <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button type="button" onclick="ecpConfirmAndExecuteSend('pdf')" class="py-3 px-3 rounded-xl bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] text-xs font-bold active:scale-95 transition">
+        <button type="button" onclick="ecp163SendWithFormat('pdf')" class="py-3 px-3 rounded-xl bg-[#FCE8E6] text-[#C5221F] border border-[#FAD2CF] text-xs font-bold active:scale-95 transition">
           📄 PDF (.pdf)
         </button>
-        <button type="button" onclick="ecpConfirmAndExecuteSend('xlsx')" class="py-3 px-3 rounded-xl bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-xs font-bold active:scale-95 transition">
+        <button type="button" onclick="ecp163SendWithFormat('xlsx')" class="py-3 px-3 rounded-xl bg-[#E8F5E9] text-[#137333] border border-[#CEEAD6] text-xs font-bold active:scale-95 transition">
           📊 Excel (.xlsx)
         </button>
       </div>
-      <button type="button" onclick="ecpCloseFormatModal()" class="w-full py-2 rounded-xl bg-[#F1F5F9] text-[#334155] text-xs font-semibold">
+      <button type="button" onclick="ecp163CloseMailModal()" class="w-full py-2 rounded-xl bg-[#F1F5F9] text-[#334155] text-xs font-semibold">
         Anuluj
       </button>
     </div>
