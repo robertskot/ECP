@@ -654,14 +654,6 @@ public class NativeFileSAFPlugin extends Plugin {
             call.reject("Błąd wysyłki załącznika: " + e.getMessage());
         }
     }
-            JSObject ret = new JSObject();
-            ret.put("success", true);
-            ret.put("fileName", safeName);
-            call.resolve(ret);
-        } catch (Throwable e) {
-            call.reject("Błąd wysyłki załącznika: " + e.getMessage());
-        }
-    }
 
     public static final String ECP_REMINDER_CHANNEL_ID = "ecp_work_reminders_v1";
     public static final String ECP_REMINDER_PREFS = "ecp_reminder_prefs_v1";
