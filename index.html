@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.7.0" />
+  <meta name="app-version" content="1.7.1" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -284,7 +284,7 @@
       object-fit: contain;
     }
   
-    /* ADDED FOR v1.7.0: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
+    /* ADDED FOR v1.7.1: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
     #subTabsBar {
       position: sticky;
       top: var(--ecp-header-h, 106px);
@@ -440,7 +440,7 @@
         </div>
       </div>
 
-      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.7.0) -->
+      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.7.1) -->
       <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
         <button type="button" onclick="ecp163OpenAnnualMailChoice()" class="w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
           📧 Wyślij raport roczny e-mailem
@@ -531,7 +531,7 @@
           </div>
         </div>
 
-        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.7.0) -->
+        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.7.1) -->
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -628,6 +628,40 @@
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
 
+      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.7.1) -->
+      <div id="workRemindersSettingsCard" class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-[#041E49]">🔔 Powiadomienia i praca w tle</div>
+            <div class="text-[11px] text-[#444746]">Przypomnienia o braku godziny wejścia oraz końcu regulaminowego czasu pracy w dni robocze bez nieobecności</div>
+          </div>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+            <input type="checkbox" id="remindersEnabledToggle" onchange="ecp171ToggleReminders(this.checked)" class="w-4 h-4 accent-[#0B57D0] rounded" />
+            <span class="text-xs font-bold text-[#041E49]">Aktywne</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-1.5 pt-1 text-xs">
+          <label class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#DCE3F0] cursor-pointer">
+            <span class="text-[#1F1F1F] font-medium">Brak godziny wejścia o planowanej porze startu</span>
+            <input type="checkbox" id="remindMissingInToggle" onchange="ecp171ToggleSubReminder('missingIn', this.checked)" class="w-4 h-4 accent-[#0B57D0] rounded" />
+          </label>
+          <label class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#DCE3F0] cursor-pointer">
+            <span class="text-[#1F1F1F] font-medium">Koniec regulaminowego czasu pracy</span>
+            <input type="checkbox" id="remindShiftEndToggle" onchange="ecp171ToggleSubReminder('shiftEnd', this.checked)" class="w-4 h-4 accent-[#0B57D0] rounded" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="ecp171OpenNotificationSettings()" class="py-2 px-2.5 rounded-xl bg-white text-[#041E49] border border-[#DCE3F0] text-[11px] font-bold text-center active:scale-95 transition">
+            🔔 Ustawienia powiadomień
+          </button>
+          <button type="button" onclick="ecp171OpenBatterySettings()" class="py-2 px-2.5 rounded-xl bg-white text-[#041E49] border border-[#DCE3F0] text-[11px] font-bold text-center active:scale-95 transition">
+            🔋 Ustawienia baterii
+          </button>
+        </div>
+      </div>
+
       <!-- EMPLOYEE NAME SETTING CARD -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
@@ -643,7 +677,7 @@
         />
       </div>
 
-      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.7.0 MAIL EXTENSION) -->
+      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.7.1 MAIL EXTENSION) -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
           <label for="moreMailRecipientInput" class="block text-xs font-bold text-[#041E49]">✉️ Adres e-mail do wysyłki raportów</label>
@@ -790,7 +824,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.7.0</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.7.1</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -5065,6 +5099,7 @@
         const empInput = document.getElementById('employeeNameInput');
         if (empInput) empInput.value = getEmployeeName();
         syncWorkScheduleControlsUI();
+        if (typeof ecp171SyncRemindersUI === 'function') ecp171SyncRemindersUI();
         const quotaSel = document.getElementById('vacationQuotaSelect');
         if (quotaSel) quotaSel.value = String(getVacationQuota());
         syncRoundingControlsUI();
@@ -5123,13 +5158,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.7.0) ---
-    const APP_VERSION = '1.7.0';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.7.1) ---
+    const APP_VERSION = '1.7.1';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.7.0';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.7.0.apk';
+    const TARGET_RELEASE_VERSION = '1.7.1';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.7.1.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5479,7 +5514,7 @@
       setTimeout(hideSplash, 2500);
     })();
   
-    // --- ADDED FOR v1.7.0: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
+    // --- ADDED FOR v1.7.1: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
     const ECP_163_MAIL_TO_KEY = 'ecp_163_mail_recipient';
     const ECP_163_CLOSED_MONTHS_KEY = 'ecp_163_closed_months';
     let ecp163PendingMail = null;
@@ -5878,7 +5913,7 @@
       setTimeout(ecp163RefreshStatusBadge, 120);
     });
 
-    // --- ADDED FOR v1.7.0: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
+    // --- ADDED FOR v1.7.1: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
     (async function ecp166PostUpdateRefresh() {
       const VER_KEY = 'ecp_last_launched_app_version';
       try {
@@ -5933,7 +5968,7 @@
       } catch (e) {}
     })();
 
-    // --- ADDED FOR v1.7.0: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
+    // --- ADDED FOR v1.7.1: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
     (async function ecp169AutoCheckAndRefreshCacheOnOpen() {
       const SESSION_CHECK_KEY = 'ecp_169_checked_on_open';
       const RELOADED_VER_KEY = 'ecp_169_auto_reloaded_ver';
@@ -6035,9 +6070,238 @@
 
     window.addEventListener('resize', ecp170SyncHeaderOffset);
     document.addEventListener('DOMContentLoaded', () => setTimeout(ecp170SyncHeaderOffset, 80));
+
+    // --- ADDED FOR v1.7.1: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
+    const ECP_171_REMINDER_CFG_KEY = 'ecp_171_reminders_cfg_v1';
+    const ECP_171_SENT_LOG_KEY = 'ecp_171_reminders_sent_v1';
+
+    function ecp171GetReminderCfg() {
+      const defaults = {
+        enabled: true,
+        missingIn: true,
+        shiftEnd: true
+      };
+      try {
+        const raw = localStorage.getItem(ECP_171_REMINDER_CFG_KEY);
+        if (!raw) return defaults;
+        return { ...defaults, ...JSON.parse(raw) };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function ecp171SaveReminderCfg(cfg) {
+      const merged = {
+        enabled: true,
+        missingIn: true,
+        shiftEnd: true,
+        ...(cfg || {})
+      };
+      try {
+        localStorage.setItem(ECP_171_REMINDER_CFG_KEY, JSON.stringify(merged));
+      } catch (e) {}
+      return merged;
+    }
+
+    function ecp171SyncRemindersUI() {
+      const cfg = ecp171GetReminderCfg();
+      const mainEl = document.getElementById('remindersEnabledToggle');
+      const inEl = document.getElementById('remindMissingInToggle');
+      const endEl = document.getElementById('remindShiftEndToggle');
+      if (mainEl) mainEl.checked = Boolean(cfg.enabled);
+      if (inEl) inEl.checked = Boolean(cfg.missingIn);
+      if (endEl) endEl.checked = Boolean(cfg.shiftEnd);
+    }
+
+    function ecp171BuildWorkDatesMap() {
+      const map = {};
+      try {
+        if (!appState || !appState.months) return map;
+        MONTHS_PL.forEach((mName) => {
+          const rows = appState.months[mName] || [];
+          rows.forEach((r) => {
+            if (!r || !r.dateStr) return;
+            const isWorkDay = r.dayType === 'Roboczy';
+            const isWorkStatus = !r.status || r.status === 'Praca';
+            const workNoAbsence = isWorkDay && isWorkStatus;
+            const hasInTime = Boolean(r.inTime && String(r.inTime).trim());
+            map[r.dateStr] = {
+              workNoAbsence,
+              hasInTime
+            };
+          });
+        });
+      } catch (e) {}
+      return map;
+    }
+
+    async function ecp171SyncBackgroundSchedule() {
+      const cfg = ecp171GetReminderCfg();
+      const sched = typeof getWorkScheduleCfg === 'function'
+        ? getWorkScheduleCfg()
+        : { startHour: 8, endHour: 16 };
+      if (window.AndroidFileHelper && typeof window.AndroidFileHelper.syncBackgroundReminderSchedule === 'function') {
+        try {
+          await window.AndroidFileHelper.syncBackgroundReminderSchedule({
+            enabled: Boolean(cfg.enabled && (cfg.missingIn || cfg.shiftEnd)),
+            startHour: sched.startHour,
+            endHour: sched.endHour,
+            workDatesMap: ecp171BuildWorkDatesMap(),
+            yearStr: String(appState.year || new Date().getFullYear())
+          });
+        } catch (e) {}
+      }
+    }
+
+    async function ecp171ToggleReminders(checked) {
+      const cfg = ecp171GetReminderCfg();
+      cfg.enabled = Boolean(checked);
+      ecp171SaveReminderCfg(cfg);
+      if (cfg.enabled && window.AndroidFileHelper && typeof window.AndroidFileHelper.requestNotificationPermission === 'function') {
+        try {
+          await window.AndroidFileHelper.requestNotificationPermission();
+        } catch (e) {}
+      }
+      await ecp171SyncBackgroundSchedule();
+      if (typeof showToast === 'function') {
+        showToast(cfg.enabled ? 'Powiadomienia o czasie pracy włączone' : 'Powiadomienia o czasie pracy wyłączone');
+      }
+      ecp171EvaluateNow(false);
+    }
+
+    async function ecp171ToggleSubReminder(key, checked) {
+      const cfg = ecp171GetReminderCfg();
+      cfg[key] = Boolean(checked);
+      ecp171SaveReminderCfg(cfg);
+      await ecp171SyncBackgroundSchedule();
+      ecp171EvaluateNow(false);
+    }
+
+    async function ecp171OpenNotificationSettings() {
+      if (window.AndroidFileHelper && typeof window.AndroidFileHelper.openNotificationSettings === 'function') {
+        const res = await window.AndroidFileHelper.openNotificationSettings();
+        if (res && res.opened) return;
+      }
+      if (typeof showToast === 'function') {
+        showToast('Ustawienia powiadomień są dostępne w ustawieniach systemowych aplikacji na Androidzie');
+      }
+    }
+
+    async function ecp171OpenBatterySettings() {
+      if (window.AndroidFileHelper && typeof window.AndroidFileHelper.openBatterySettings === 'function') {
+        const res = await window.AndroidFileHelper.openBatterySettings();
+        if (res && res.opened) return;
+      }
+      if (typeof showToast === 'function') {
+        showToast('Ustawienia baterii są dostępne w ustawieniach systemowych Androida');
+      }
+    }
+
+    function ecp171GetSentSet() {
+      try {
+        const raw = localStorage.getItem(ECP_171_SENT_LOG_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function ecp171MarkSent(key) {
+      const s = ecp171GetSentSet();
+      s.add(key);
+      try {
+        localStorage.setItem(ECP_171_SENT_LOG_KEY, JSON.stringify(Array.from(s).slice(-200)));
+      } catch (e) {}
+    }
+
+    async function ecp171EvaluateNow(allowToastFallback = false) {
+      const cfg = ecp171GetReminderCfg();
+      if (!cfg.enabled) return;
+      if (!cfg.missingIn && !cfg.shiftEnd) return;
+
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const dateStr = `${yyyy}-${mm}-${dd}`;
+      const mName = MONTHS_PL[now.getMonth()];
+      const rows = (appState && appState.months && appState.months[mName]) ? appState.months[mName] : [];
+      const dayRow = rows.find((r) => r && r.dateStr === dateStr);
+      if (!dayRow) return;
+
+      const isWorkNoAbsence = dayRow.dayType === 'Roboczy' && (!dayRow.status || dayRow.status === 'Praca');
+      if (!isWorkNoAbsence) return;
+
+      const sched = typeof getWorkScheduleCfg === 'function'
+        ? getWorkScheduleCfg()
+        : { startHour: 8, endHour: 16, startStr: '08:00', endStr: '16:00' };
+
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const startMins = sched.startHour * 60;
+      const endMins = sched.endHour * 60;
+      const hasInTime = Boolean(dayRow.inTime && String(dayRow.inTime).trim());
+      const sentSet = ecp171GetSentSet();
+
+      if (cfg.missingIn && nowMins >= startMins && !hasInTime) {
+        const kIn = `${dateStr}__in`;
+        if (!sentSet.has(kIn)) {
+          ecp171MarkSent(kIn);
+          const title = `Brak godziny wejścia (${dateStr})`;
+          const text = `Planowany start o ${sched.startStr}. Uzupełnij czas wejścia w ewidencji.`;
+          let shownNative = false;
+          if (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function') {
+            const res = await window.AndroidFileHelper.showWorkReminderNotification({
+              title,
+              text,
+              dateStr,
+              notifId: 1701
+            });
+            shownNative = Boolean(res && res.shown);
+          }
+          if (!shownNative && allowToastFallback && typeof showToast === 'function') {
+            showToast(`${title}: ${text}`);
+          }
+        }
+      }
+
+      if (cfg.shiftEnd && nowMins >= endMins) {
+        const kEnd = `${dateStr}__end`;
+        if (!sentSet.has(kEnd)) {
+          ecp171MarkSent(kEnd);
+          const title = `Koniec regulaminowego czasu pracy (${dateStr})`;
+          const text = `Ukończono regulaminowy czas pracy (do ${sched.endStr}). Sprawdź i uzupełnij godzinę wyjścia.`;
+          let shownNative = false;
+          if (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function') {
+            const res = await window.AndroidFileHelper.showWorkReminderNotification({
+              title,
+              text,
+              dateStr,
+              notifId: 1702
+            });
+            shownNative = Boolean(res && res.shown);
+          }
+          if (!shownNative && allowToastFallback && typeof showToast === 'function') {
+            showToast(`${title}: ${text}`);
+          }
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      ecp171SyncRemindersUI();
+      setTimeout(() => {
+        ecp171SyncBackgroundSchedule();
+        ecp171EvaluateNow(false);
+      }, 600);
+      setInterval(() => {
+        ecp171SyncBackgroundSchedule();
+        ecp171EvaluateNow(false);
+      }, 60000);
+    });
 </script>
 
-  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.7.0) -->
+  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.7.1) -->
   <div id="ecp163MailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecp163CloseMailModal()">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl border border-[#DCE3F0]">
       <div class="text-sm font-bold text-[#041E49]">Wybierz format załącznika</div>

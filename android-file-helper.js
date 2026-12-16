@@ -285,5 +285,71 @@ window.AndroidFileHelper = {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     window.location.href = `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(body || '')}`;
     return { success: true, fallback: true, fileName };
+  },
+
+  async requestNotificationPermission() {
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.requestNotificationPermission === 'function') {
+        return await saf.requestNotificationPermission();
+      }
+    }
+    if (typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function') {
+      const perm = await Notification.requestPermission();
+      return { granted: perm === 'granted' };
+    }
+    return { granted: false };
+  },
+
+  async showWorkReminderNotification({ title, text, dateStr = '', notifId = 1701 }) {
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.showWorkReminderNotification === 'function') {
+        return await saf.showWorkReminderNotification({ title, text, dateStr, notifId });
+      }
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body: text });
+        return { shown: true };
+      } catch (e) {}
+    }
+    return { shown: false };
+  },
+
+  async openNotificationSettings() {
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.openNotificationSettings === 'function') {
+        return await saf.openNotificationSettings();
+      }
+    }
+    return { opened: false };
+  },
+
+  async openBatterySettings() {
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.openBatterySettings === 'function') {
+        return await saf.openBatterySettings();
+      }
+    }
+    return { opened: false };
+  },
+
+  async syncBackgroundReminderSchedule(payload) {
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.syncBackgroundReminderSchedule === 'function') {
+        return await saf.syncBackgroundReminderSchedule({
+          enabled: Boolean(payload && payload.enabled),
+          startHour: Number(payload && payload.startHour != null ? payload.startHour : 8),
+          endHour: Number(payload && payload.endHour != null ? payload.endHour : 16),
+          workDatesJson: JSON.stringify((payload && payload.workDatesMap) || {}),
+          yearStr: String((payload && payload.yearStr) || new Date().getFullYear())
+        });
+      }
+    }
+    return { synced: false };
   }
 };
