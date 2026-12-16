@@ -26,15 +26,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-@CapacitorPlugin(
-    name = "NativeFileSAF",
-    permissions = {
-        @com.getcapacitor.Permission(
-            strings = { android.Manifest.permission.POST_NOTIFICATIONS },
-            alias = "notifications"
-        )
-    }
-)
+@CapacitorPlugin(name = "NativeFileSAF")
 public class NativeFileSAFPlugin extends Plugin {
 
     private File pendingExportFile = null;
@@ -716,15 +708,17 @@ public class NativeFileSAFPlugin extends Plugin {
                 .setAutoCancel(true)
                 .setContentIntent(pi);
 
-        android.app.NotificationManagerCompat nmc = android.app.NotificationManagerCompat.from(ctx);
+        android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 33) {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS)
+                if (ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     return;
                 }
             }
-            nmc.notify(notifId, builder.build());
+            if (nm != null) {
+                nm.notify(notifId, builder.build());
+            }
         } catch (SecurityException ignored) {
         } catch (Throwable ignored) {}
     }
@@ -732,33 +726,24 @@ public class NativeFileSAFPlugin extends Plugin {
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
         try {
+            boolean granted = true;
             if (android.os.Build.VERSION.SDK_INT >= 33) {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    requestPermissionForAlias("notifications", call, "notificationsPermCallback");
-                    return;
+                Context ctx = getContext();
+                granted = ctx != null && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                if (!granted) {
+                    Activity act = getActivity();
+                    if (act != null) {
+                        act.requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, 1771);
+                    }
                 }
             }
             JSObject ret = new JSObject();
-            ret.put("granted", true);
+            ret.put("granted", granted);
             call.resolve(ret);
         } catch (Throwable e) {
             call.reject("Błąd uprawnień powiadomień: " + e.getMessage());
         }
-    }
-
-    @com.getcapacitor.annotation.PermissionCallback
-    private void notificationsPermCallback(PluginCall call) {
-        boolean granted = false;
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            granted = androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
-                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        } else {
-            granted = true;
-        }
-        JSObject ret = new JSObject();
-        ret.put("granted", granted);
-        call.resolve(ret);
     }
 
     @PluginMethod
