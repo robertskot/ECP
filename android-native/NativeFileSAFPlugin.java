@@ -26,7 +26,15 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-@CapacitorPlugin(name = "NativeFileSAF")
+@CapacitorPlugin(
+    name = "NativeFileSAF",
+    permissions = {
+        @com.getcapacitor.Permission(
+            strings = { android.Manifest.permission.POST_NOTIFICATIONS },
+            alias = "notifications"
+        )
+    }
+)
 public class NativeFileSAFPlugin extends Plugin {
 
     private File pendingExportFile = null;
@@ -644,6 +652,305 @@ public class NativeFileSAFPlugin extends Plugin {
             call.resolve(ret);
         } catch (Throwable e) {
             call.reject("Błąd wysyłki załącznika: " + e.getMessage());
+        }
+    }
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            ret.put("fileName", safeName);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Błąd wysyłki załącznika: " + e.getMessage());
+        }
+    }
+
+    public static final String ECP_REMINDER_CHANNEL_ID = "ecp_work_reminders_v1";
+    public static final String ECP_REMINDER_PREFS = "ecp_reminder_prefs_v1";
+
+    private void ensureNotificationChannel(Context ctx) {
+        if (ctx == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                    ECP_REMINDER_CHANNEL_ID,
+                    "Przypomnienia o czasie pracy",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+                );
+                ch.setDescription("Przypomnienia o uzupełnieniu godziny wejścia oraz zakończeniu czasu pracy");
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    public static void postSystemNotification(Context ctx, String title, String text, String dateStr, int notifId) {
+        if (ctx == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                    ECP_REMINDER_CHANNEL_ID,
+                    "Przypomnienia o czasie pracy",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+                );
+                ch.setDescription("Przypomnienia o uzupełnieniu godziny wejścia oraz zakończeniu czasu pracy");
+                nm.createNotificationChannel(ch);
+            }
+        }
+
+        Intent openIntent = new Intent(ctx, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (dateStr != null && !dateStr.isEmpty()) {
+            openIntent.putExtra("ecp_open_date", dateStr);
+        }
+
+        int pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            pendingFlags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+        }
+        android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, notifId, openIntent, pendingFlags);
+
+        int smallIcon = ctx.getApplicationInfo().icon;
+        if (smallIcon == 0) {
+            smallIcon = android.R.drawable.ic_dialog_info;
+        }
+
+        androidx.core.app.NotificationCompat.Builder builder =
+            new androidx.core.app.NotificationCompat.Builder(ctx, ECP_REMINDER_CHANNEL_ID)
+                .setSmallIcon(smallIcon)
+                .setContentTitle(title != null ? title : "Ewidencja Czasu Pracy")
+                .setContentText(text != null ? text : "")
+                .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(text != null ? text : ""))
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+
+        android.app.NotificationManagerCompat nmc = android.app.NotificationManagerCompat.from(ctx);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    return;
+                }
+            }
+            nmc.notify(notifId, builder.build());
+        } catch (SecurityException ignored) {
+        } catch (Throwable ignored) {}
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissionForAlias("notifications", call, "notificationsPermCallback");
+                    return;
+                }
+            }
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Błąd uprawnień powiadomień: " + e.getMessage());
+        }
+    }
+
+    @com.getcapacitor.annotation.PermissionCallback
+    private void notificationsPermCallback(PluginCall call) {
+        boolean granted = false;
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            granted = androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.POST_NOTIFICATIONS)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } else {
+            granted = true;
+        }
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void showWorkReminderNotification(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            ensureNotificationChannel(ctx);
+            String title = call.getString("title", "Ewidencja Czasu Pracy");
+            String text = call.getString("text", "");
+            String dateStr = call.getString("dateStr", "");
+            int notifId = call.getInt("notifId", 1701);
+            postSystemNotification(ctx, title, text, dateStr, notifId);
+            JSObject ret = new JSObject();
+            ret.put("shown", true);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Błąd wyświetlania powiadomienia: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Activity act = getActivity();
+            Intent intent = new Intent();
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                intent.setAction(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            } else {
+                intent.setAction(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+            }
+            if (act != null) {
+                act.startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            }
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Błąd otwierania ustawień powiadomień: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Activity act = getActivity();
+            Intent intent = new Intent();
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                intent.setAction(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            } else {
+                intent.setAction(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+            }
+            if (act != null) {
+                act.startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            }
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Błąd otwierania ustawień baterii: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void syncBackgroundReminderSchedule(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            ensureNotificationChannel(ctx);
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+            int startHour = call.getInt("startHour", 8);
+            int endHour = call.getInt("endHour", 16);
+            String workDaysJson = call.getString("workDatesJson", "{}");
+            String yearStr = call.getString("yearStr", "2026");
+
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
+            prefs.edit()
+                .putBoolean("enabled", enabled)
+                .putInt("startHour", startHour)
+                .putInt("endHour", endHour)
+                .putString("workDatesJson", workDaysJson)
+                .putString("yearStr", yearStr)
+                .apply();
+
+            android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent alarmIntent = new Intent(ctx, EcpReminderAlarmReceiver.class);
+            alarmIntent.setAction("pl.robertskot.ewidencjaczasupracy.ACTION_CHECK_WORK_REMINDERS");
+            int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+            }
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, 1770, alarmIntent, flags);
+
+            if (am != null) {
+                am.cancel(pi);
+                if (enabled) {
+                    long intervalMs = 15L * 60L * 1000L;
+                    long triggerAt = System.currentTimeMillis() + 60_000L;
+                    am.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, triggerAt, intervalMs, pi);
+                }
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("synced", true);
+            ret.put("enabled", enabled);
+            call.resolve(ret);
+        } catch (Throwable e) {
+            call.reject("Błąd harmonogramu powiadomień w tle: " + e.getMessage());
+        }
+    }
+
+    public static class EcpReminderAlarmReceiver extends android.content.BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (context == null) return;
+            try {
+                android.content.SharedPreferences prefs = context.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
+                boolean enabled = prefs.getBoolean("enabled", true);
+                if (!enabled) return;
+
+                int startHour = prefs.getInt("startHour", 8);
+                int endHour = prefs.getInt("endHour", 16);
+                String workDatesJson = prefs.getString("workDatesJson", "{}");
+
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                int nowMins = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+                int startMins = startHour * 60;
+                int endMins = endHour * 60;
+
+                String todayStr = String.format(
+                    java.util.Locale.US,
+                    "%04d-%02d-%02d",
+                    cal.get(java.util.Calendar.YEAR),
+                    cal.get(java.util.Calendar.MONTH) + 1,
+                    cal.get(java.util.Calendar.DAY_OF_MONTH)
+                );
+
+                org.json.JSONObject map = new org.json.JSONObject(workDatesJson);
+                if (!map.has(todayStr)) return;
+                org.json.JSONObject dayInfo = map.optJSONObject(todayStr);
+                if (dayInfo == null) return;
+
+                boolean isWorkNoAbsence = dayInfo.optBoolean("workNoAbsence", false);
+                boolean hasInTime = dayInfo.optBoolean("hasInTime", false);
+                if (!isWorkNoAbsence) return;
+
+                String notifiedKeyPrefix = "notified_" + todayStr + "_";
+                if (nowMins >= startMins && !hasInTime) {
+                    String kIn = notifiedKeyPrefix + "in";
+                    if (!prefs.getBoolean(kIn, false)) {
+                        prefs.edit().putBoolean(kIn, true).apply();
+                        postSystemNotification(
+                            context,
+                            "Brak godziny wejścia (" + todayStr + ")",
+                            "Planowany start o " + String.format(java.util.Locale.US, "%02d:00", startHour) + ". Uzupełnij czas wejścia w ewidencji.",
+                            todayStr,
+                            1701
+                        );
+                    }
+                }
+
+                if (nowMins >= endMins) {
+                    String kOut = notifiedKeyPrefix + "end";
+                    if (!prefs.getBoolean(kOut, false)) {
+                        prefs.edit().putBoolean(kOut, true).apply();
+                        postSystemNotification(
+                            context,
+                            "Koniec regulaminowego czasu pracy (" + todayStr + ")",
+                            "Ukończono regulaminowy czas pracy (do " + String.format(java.util.Locale.US, "%02d:00", endHour) + "). Sprawdź i uzupełnij godzinę wyjścia.",
+                            todayStr,
+                            1702
+                        );
+                    }
+                }
+            } catch (Throwable ignored) {}
         }
     }
 }
