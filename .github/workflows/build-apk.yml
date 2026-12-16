@@ -92,6 +92,10 @@ jobs:
             python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); r = "        <receiver android:name=\".EcpCalendarWidgetProvider\" android:label=\"Kalendarz ECP\" android:exported=\"true\"><intent-filter><action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" /><action android:name=\"android.intent.action.DATE_CHANGED\" /><action android:name=\"android.intent.action.TIME_SET\" /></intent-filter><meta-data android:name=\"android.appwidget.provider\" android:resource=\"@xml/ecp_calendar_widget_info\" /></receiver>\n    </application>"; p.write_text(t.replace("</application>", r, 1) if "</application>" in t else t, encoding="utf-8")'
           fi
 
+          if [ -f "$MANIFEST" ] && ! grep -q "EcpReminderAlarmReceiver" "$MANIFEST"; then
+            python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); perm = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\" />\n    "; t = t.replace("<uses-permission android:name=\"android.permission.INTERNET\" />", "<uses-permission android:name=\"android.permission.INTERNET\" />\n    " + perm.strip(), 1) if "<uses-permission android:name=\"android.permission.INTERNET\" />" in t and "POST_NOTIFICATIONS" not in t else t; r = "        <receiver android:name=\".NativeFileSAFPlugin$EcpReminderAlarmReceiver\" android:enabled=\"true\" android:exported=\"false\"><intent-filter><action android:name=\"pl.robertskot.ewidencjaczasupracy.ACTION_CHECK_WORK_REMINDERS\" /><action android:name=\"android.intent.action.BOOT_COMPLETED\" /></intent-filter></receiver>\n    </application>"; p.write_text(t.replace("</application>", r, 1) if "</application>" in t else t, encoding="utf-8")'
+          fi
+
       - name: Synchronizuj wersje Android (versionName i versionCode) z package.json
         run: |
           python3 - << 'EOF'
