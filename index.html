@@ -315,13 +315,19 @@
     }
 
     /* ADDED FOR v1.7.2: BOTTOM BAR BUTTONS +10% AGAIN, ICONS & LABELS +20%, BOLD, "DZIŚ" 3x WIDER */
-    .ecp172-nav-btn {
+    nav .ecp172-nav-btn,
+    button.ecp172-nav-btn {
       font-weight: 700 !important;
+      font-size: 19px !important;
+      min-height: 50px !important;
+      padding-top: 12px !important;
+      padding-bottom: 12px !important;
       transform: scale(1.21) !important;
       transform-origin: center center !important;
     }
-    .ecp172-nav-btn span {
-      font-size: 1.584em !important;
+    nav .ecp172-nav-btn span,
+    button.ecp172-nav-btn span {
+      font-size: 19px !important;
       line-height: 1.15 !important;
       font-weight: 700 !important;
     }
@@ -6328,6 +6334,32 @@
         ecp171EvaluateNow(false);
       }, 60000);
     });
+
+    (function ecp172NavEnforce() {
+      function applyNavScale() {
+        try {
+          document.querySelectorAll('.ecp172-nav-btn').forEach((btn) => {
+            btn.style.setProperty('font-weight', '700', 'important');
+            btn.style.setProperty('font-size', '19px', 'important');
+            btn.style.setProperty('transform', 'scale(1.21)', 'important');
+            btn.style.setProperty('transform-origin', 'center center', 'important');
+            btn.querySelectorAll('span').forEach((sp) => {
+              if (!sp.classList.contains('hidden')) {
+                sp.style.setProperty('font-size', '19px', 'important');
+                sp.style.setProperty('line-height', '1.15', 'important');
+                sp.style.setProperty('font-weight', '700', 'important');
+              }
+            });
+          });
+        } catch (e) {}
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        applyNavScale();
+        setTimeout(applyNavScale, 200);
+        setTimeout(applyNavScale, 900);
+      });
+      window.addEventListener('load', applyNavScale);
+    })();
 </script>
 
   <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.7.2) -->
