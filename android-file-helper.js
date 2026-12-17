@@ -346,7 +346,9 @@ window.AndroidFileHelper = {
           startHour: Number(payload && payload.startHour != null ? payload.startHour : 8),
           endHour: Number(payload && payload.endHour != null ? payload.endHour : 16),
           workDatesJson: JSON.stringify((payload && payload.workDatesMap) || {}),
-          yearStr: String((payload && payload.yearStr) || new Date().getFullYear())
+          yearStr: String((payload && payload.yearStr) || new Date().getFullYear()),
+          newYearFirstWorkDate: String((payload && payload.newYearFirstWorkDate) || ''),
+          newYearGenerated: Boolean(payload && payload.newYearGenerated)
         });
       }
     }
