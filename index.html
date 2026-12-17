@@ -314,19 +314,19 @@
       font-size: 12px;
     }
 
-    /* ADDED FOR v1.7.2: APK BOTTOM BAR BUTTONS & LABELS/ICONS ENLARGED, EXTRA BOLD, "DZIŚ" 3x WIDER */
+    /* ADDED FOR v1.7.2: APK BOTTOM BAR BUTTONS & LABELS/ICONS ENLARGED (+20% CONTENT), EXTRA BOLD, "DZIŚ" 3x WIDER */
     nav .ecp172-nav-btn,
     button.ecp172-nav-btn {
       font-weight: 900 !important;
-      font-size: 24px !important;
-      min-height: 56px !important;
-      padding: 10px 8px !important;
-      gap: 6px !important;
+      font-size: 29px !important;
+      min-height: 67px !important;
+      padding: 12px 10px !important;
+      gap: 8px !important;
       transform: none !important;
     }
     nav .ecp172-nav-btn span,
     button.ecp172-nav-btn span {
-      font-size: 24px !important;
+      font-size: 29px !important;
       line-height: 1.15 !important;
       font-weight: 900 !important;
     }
@@ -6339,12 +6339,12 @@
         try {
           document.querySelectorAll('.ecp172-nav-btn').forEach((btn) => {
             btn.style.setProperty('font-weight', '900', 'important');
-            btn.style.setProperty('font-size', '24px', 'important');
-            btn.style.setProperty('min-height', '56px', 'important');
+            btn.style.setProperty('font-size', '29px', 'important');
+            btn.style.setProperty('min-height', '67px', 'important');
             btn.style.setProperty('transform', 'none', 'important');
             btn.querySelectorAll('span').forEach((sp) => {
               if (!sp.classList.contains('hidden')) {
-                sp.style.setProperty('font-size', '24px', 'important');
+                sp.style.setProperty('font-size', '29px', 'important');
                 sp.style.setProperty('line-height: 1.15', '');
                 sp.style.setProperty('line-height', '1.15', 'important');
                 sp.style.setProperty('font-weight', '900', 'important');
