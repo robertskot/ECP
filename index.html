@@ -314,22 +314,21 @@
       font-size: 12px;
     }
 
-    /* ADDED FOR v1.7.2: BOTTOM BAR BUTTONS +10% AGAIN, ICONS & LABELS +20%, BOLD, "DZIŚ" 3x WIDER */
+    /* ADDED FOR v1.7.2: APK BOTTOM BAR BUTTONS & LABELS/ICONS ENLARGED, EXTRA BOLD, "DZIŚ" 3x WIDER */
     nav .ecp172-nav-btn,
     button.ecp172-nav-btn {
-      font-weight: 700 !important;
-      font-size: 19px !important;
-      min-height: 50px !important;
-      padding-top: 12px !important;
-      padding-bottom: 12px !important;
-      transform: scale(1.21) !important;
-      transform-origin: center center !important;
+      font-weight: 900 !important;
+      font-size: 24px !important;
+      min-height: 56px !important;
+      padding: 10px 8px !important;
+      gap: 6px !important;
+      transform: none !important;
     }
     nav .ecp172-nav-btn span,
     button.ecp172-nav-btn span {
-      font-size: 19px !important;
+      font-size: 24px !important;
       line-height: 1.15 !important;
-      font-weight: 700 !important;
+      font-weight: 900 !important;
     }
     #todayBtn.ecp172-today-wide {
       flex: 3 1 0% !important;
@@ -633,24 +632,24 @@
   </main>
 
   <!-- BOTTOM ACTION BAR -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DCE3F0] px-3 py-2">
-    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
-      <button onclick="openExcelFile()" class="ecp172-nav-btn flex-1 py-2.5 px-3 rounded-xl bg-[#EDF2FA] text-[#041E49] text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition" title="Otwórz plik">
-        <span>📂</span>
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#DCE3F0] px-2.5 py-2.5">
+    <div class="max-w-4xl mx-auto flex items-stretch justify-between gap-2">
+      <button type="button" onclick="openExcelFile()" class="ecp172-nav-btn flex-1 rounded-xl bg-[#EDF2FA] text-[#041E49] flex items-center justify-center active:scale-95 transition" title="Otwórz plik">
+        <span class="ecp-btn-glyph">📂</span>
       </button>
 
-      <button onclick="overwriteOrSaveExcel()" class="ecp172-nav-btn flex-1 py-2.5 px-3 rounded-xl bg-[#0B57D0] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition" title="Nadpisz plik">
-        <span>💾</span>
+      <button type="button" onclick="overwriteOrSaveExcel()" class="ecp172-nav-btn flex-1 rounded-xl bg-[#0B57D0] text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="Nadpisz plik">
+        <span class="ecp-btn-glyph">💾</span>
         <span id="saveBtnLabel" class="hidden">Zapisz .xlsx</span>
       </button>
 
-      <button id="todayBtn" type="button" onclick="jumpToToday()" class="ecp172-nav-btn ecp172-today-wide py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold flex items-center justify-center gap-1 shadow-2xs active:scale-95 transition" title="Przejdź do dzisiejszego dnia">
-        <span>📅</span>
-        <span>Dziś</span>
+      <button id="todayBtn" type="button" onclick="jumpToToday()" class="ecp172-nav-btn ecp172-today-wide rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 flex items-center justify-center shadow-2xs active:scale-95 transition" title="Przejdź do dzisiejszego dnia">
+        <span class="ecp-btn-glyph">📅</span>
+        <span class="ecp-btn-label">Dziś</span>
       </button>
 
-      <button onclick="toggleMoreModal(true)" class="ecp172-nav-btn flex-1 py-2.5 px-3 rounded-xl bg-white border border-[#DCE3F0] text-[#1F1F1F] text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition" title="MENU">
-        <span>⚙️MENU</span>
+      <button type="button" onclick="toggleMoreModal(true)" class="ecp172-nav-btn flex-1 rounded-xl bg-white border border-[#DCE3F0] text-[#1F1F1F] flex items-center justify-center active:scale-95 transition" title="MENU">
+        <span class="ecp-btn-label">⚙️MENU</span>
       </button>
     </div>
   </nav>
@@ -6339,15 +6338,16 @@
       function applyNavScale() {
         try {
           document.querySelectorAll('.ecp172-nav-btn').forEach((btn) => {
-            btn.style.setProperty('font-weight', '700', 'important');
-            btn.style.setProperty('font-size', '19px', 'important');
-            btn.style.setProperty('transform', 'scale(1.21)', 'important');
-            btn.style.setProperty('transform-origin', 'center center', 'important');
+            btn.style.setProperty('font-weight', '900', 'important');
+            btn.style.setProperty('font-size', '24px', 'important');
+            btn.style.setProperty('min-height', '56px', 'important');
+            btn.style.setProperty('transform', 'none', 'important');
             btn.querySelectorAll('span').forEach((sp) => {
               if (!sp.classList.contains('hidden')) {
-                sp.style.setProperty('font-size', '19px', 'important');
+                sp.style.setProperty('font-size', '24px', 'important');
+                sp.style.setProperty('line-height: 1.15', '');
                 sp.style.setProperty('line-height', '1.15', 'important');
-                sp.style.setProperty('font-weight', '700', 'important');
+                sp.style.setProperty('font-weight', '900', 'important');
               }
             });
           });
