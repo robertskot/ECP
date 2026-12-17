@@ -827,6 +827,8 @@ public class NativeFileSAFPlugin extends Plugin {
             int endHour = call.getInt("endHour", 16);
             String workDaysJson = call.getString("workDatesJson", "{}");
             String yearStr = call.getString("yearStr", "2026");
+            String newYearFirstWorkDate = call.getString("newYearFirstWorkDate", "");
+            boolean newYearGenerated = Boolean.TRUE.equals(call.getBoolean("newYearGenerated", false));
 
             android.content.SharedPreferences prefs = ctx.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
             prefs.edit()
@@ -835,6 +837,8 @@ public class NativeFileSAFPlugin extends Plugin {
                 .putInt("endHour", endHour)
                 .putString("workDatesJson", workDaysJson)
                 .putString("yearStr", yearStr)
+                .putString("newYearFirstWorkDate", newYearFirstWorkDate)
+                .putBoolean("newYearGenerated", newYearGenerated)
                 .apply();
 
             android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -924,6 +928,25 @@ public class NativeFileSAFPlugin extends Plugin {
                             "Ukończono regulaminowy czas pracy (do " + String.format(java.util.Locale.US, "%02d:00", endHour) + "). Sprawdź i uzupełnij godzinę wyjścia.",
                             todayStr,
                             1702
+                        );
+                    }
+                }
+
+                String nyFirstWork = prefs.getString("newYearFirstWorkDate", "");
+                boolean nyGenerated = prefs.getBoolean("newYearGenerated", false);
+                int nyRemindMins = Math.max(0, startMins - 60);
+                if (!nyGenerated && nyFirstWork != null && !nyFirstWork.isEmpty() && nyFirstWork.equals(todayStr) && nowMins >= nyRemindMins) {
+                    String nyYear = todayStr.substring(0, 4);
+                    String kNy = "notified_newyear_" + nyYear;
+                    if (!prefs.getBoolean(kNy, false)) {
+                        prefs.edit().putBoolean(kNy, true).apply();
+                        String remindTimeStr = String.format(java.util.Locale.US, "%02d:%02d", nyRemindMins / 60, nyRemindMins % 60);
+                        postSystemNotification(
+                            context,
+                            "Nowy rok " + nyYear + " — wygeneruj arkusz",
+                            "Pierwszy dzień roboczy nowego roku (" + todayStr + "). Przypomnienie o " + remindTimeStr + " (1 godz. przed startem pracy) o wygenerowaniu arkusza na " + nyYear + ".",
+                            todayStr,
+                            1703
                         );
                     }
                 }
