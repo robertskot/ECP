@@ -842,6 +842,11 @@ public class NativeFileSAFPlugin extends Plugin {
                 .apply();
 
             EcpReminderAlarmReceiver.scheduleAlarm(ctx, enabled);
+            if (enabled) {
+                EcpReminderForegroundService.startServiceCompat(ctx);
+            } else {
+                EcpReminderForegroundService.stopServiceCompat(ctx);
+            }
 
             JSObject ret = new JSObject();
             ret.put("synced", true);
@@ -1014,6 +1019,15 @@ public class NativeFileSAFPlugin extends Plugin {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (context == null) return;
+            String action = intent != null ? intent.getAction() : null;
+            if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+                try {
+                    android.content.SharedPreferences p = context.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
+                    if (p.getBoolean("enabled", true)) {
+                        EcpReminderForegroundService.startServiceCompat(context);
+                    }
+                } catch (Throwable ignored) {}
+            }
             runReminderCheck(context);
         }
     }

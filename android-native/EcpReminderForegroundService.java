@@ -1,0 +1,161 @@
+package pl.robertskot.ewidencjaczasupracy;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+import androidx.core.app.NotificationCompat;
+
+public class EcpReminderForegroundService extends Service {
+
+    public static final String CHANNEL_ID = "ecp_fg_monitor_v1";
+    public static final int NOTIFICATION_ID = 1790;
+    public static final String ACTION_START = "pl.robertskot.ewidencjaczasupracy.ACTION_FG_START";
+    public static final String ACTION_STOP = "pl.robertskot.ewidencjaczasupracy.ACTION_FG_STOP";
+    private static final long CHECK_INTERVAL_MS = 60_000L; // co 60 sekund
+
+    private Handler handler;
+    private final Runnable checkTask = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                SharedPreferences prefs = getSharedPreferences(NativeFileSAFPlugin.ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
+                boolean enabled = prefs.getBoolean("enabled", true);
+                if (!enabled) {
+                    stopSelf();
+                    return;
+                }
+                NativeFileSAFPlugin.EcpReminderAlarmReceiver.runReminderCheck(getApplicationContext());
+            } catch (Throwable ignored) {}
+            if (handler != null) {
+                handler.postDelayed(this, CHECK_INTERVAL_MS);
+            }
+        }
+    };
+
+    public static void startServiceCompat(Context ctx) {
+        if (ctx == null) return;
+        try {
+            Intent intent = new Intent(ctx, EcpReminderForegroundService.class);
+            intent.setAction(ACTION_START);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ctx.startForegroundService(intent);
+            } else {
+                ctx.startService(intent);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void stopServiceCompat(Context ctx) {
+        if (ctx == null) return;
+        try {
+            Intent intent = new Intent(ctx, EcpReminderForegroundService.class);
+            intent.setAction(ACTION_STOP);
+            ctx.stopService(intent);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        ensureChannel();
+        handler = new Handler(Looper.getMainLooper());
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent != null ? intent.getAction() : null;
+        if (ACTION_STOP.equals(action)) {
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        ensureChannel();
+        Notification notif = buildPersistentNotification();
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notif,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                );
+            } else {
+                startForeground(NOTIFICATION_ID, notif);
+            }
+        } catch (Throwable ignored) {
+            try {
+                startForeground(NOTIFICATION_ID, notif);
+            } catch (Throwable ignored2) {}
+        }
+
+        if (handler != null) {
+            handler.removeCallbacks(checkTask);
+            handler.post(checkTask);
+        }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (handler != null) {
+            handler.removeCallbacks(checkTask);
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    private void ensureChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Czuwanie przypomnień ECP w tle",
+                    NotificationManager.IMPORTANCE_LOW
+                );
+                ch.setDescription("Stałe, ciche powiadomienie utrzymujące sprawdzanie przypomnień o czasie pracy");
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    private Notification buildPersistentNotification() {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getActivity(this, NOTIFICATION_ID, openIntent, pendingFlags);
+
+        int smallIcon = getApplicationInfo().icon;
+        if (smallIcon == 0) {
+            smallIcon = android.R.drawable.ic_dialog_info;
+        }
+
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(smallIcon)
+            .setContentTitle("ECP — czuwanie powiadomień")
+            .setContentText("Aktywne monitorowanie godzin wejścia i końca pracy")
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(pi)
+            .build();
+    }
+}
