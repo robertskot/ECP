@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.7.5" />
+  <meta name="app-version" content="1.7.6" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -284,7 +284,7 @@
       object-fit: contain;
     }
   
-    /* ADDED FOR v1.7.5: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
+    /* ADDED FOR v1.7.6: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
     #subTabsBar {
       position: sticky;
       top: var(--ecp-header-h, 106px);
@@ -299,7 +299,7 @@
       line-height: 1.25rem !important;
     }
 
-    /* ADDED FOR v1.7.5: +20% FONT SIZE IN "DNI (KARTY)" WITHOUT ALTERING BOX/TABLE DIMENSIONS */
+    /* ADDED FOR v1.7.6: +20% FONT SIZE IN "DNI (KARTY)" WITHOUT ALTERING BOX/TABLE DIMENSIONS */
     #cardsSubView span,
     #cardsSubView label,
     #cardsSubView button,
@@ -314,7 +314,7 @@
       font-size: 12px;
     }
 
-    /* ADDED FOR v1.7.5: BOTTOM BAR BUTTON HEIGHT -40% (40px), LABELS & ICONS 24px, BOLD, "DZIŚ" 3x WIDER */
+    /* ADDED FOR v1.7.6: BOTTOM BAR BUTTON HEIGHT -40% (40px), LABELS & ICONS 24px, BOLD, "DZIŚ" 3x WIDER */
     nav .ecp172-nav-btn,
     button.ecp172-nav-btn {
       font-weight: 900 !important;
@@ -336,7 +336,7 @@
       min-width: 0;
     }
 
-    /* ADDED FOR v1.7.5: +20% FONT SIZE IN ENTIRE "MENU" (#moreModal) */
+    /* ADDED FOR v1.7.6: +20% FONT SIZE IN ENTIRE "MENU" (#moreModal) */
     #moreModal h3,
     #moreModal h4,
     #moreModal div,
@@ -496,7 +496,7 @@
         </div>
       </div>
 
-      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.7.5) -->
+      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.7.6) -->
       <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
         <button type="button" onclick="ecp163OpenAnnualMailChoice()" class="w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
           📧 Wyślij raport roczny e-mailem
@@ -587,7 +587,7 @@
           </div>
         </div>
 
-        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.7.5) -->
+        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.7.6) -->
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -682,7 +682,7 @@
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
 
-      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.7.5) -->
+      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.7.6) -->
       <div id="workRemindersSettingsCard" class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -735,7 +735,7 @@
       
 </div>
 
-      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.7.5 MAIL EXTENSION) -->
+      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.7.6 MAIL EXTENSION) -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
           <label for="moreMailRecipientInput" class="block text-xs font-bold text-[#041E49]">✉️ Adres e-mail do wysyłki raportów</label>
@@ -882,7 +882,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.7.5</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.7.6</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -5216,13 +5216,13 @@
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.7.5) ---
-    const APP_VERSION = '1.7.5';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.7.6) ---
+    const APP_VERSION = '1.7.6';
     const REMOTE_APP_URL = 'https://github.com/robertskot/ECP';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases/tag/EwidencjaCzasuPracy';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/tags/EwidencjaCzasuPracy';
-    const TARGET_RELEASE_VERSION = '1.7.5';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.7.5.apk';
+    const TARGET_RELEASE_VERSION = '1.7.6';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.7.6.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5572,7 +5572,7 @@
       setTimeout(hideSplash, 2500);
     })();
   
-    // --- ADDED FOR v1.7.5: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
+    // --- ADDED FOR v1.7.6: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
     const ECP_163_MAIL_TO_KEY = 'ecp_163_mail_recipient';
     const ECP_163_CLOSED_MONTHS_KEY = 'ecp_163_closed_months';
     let ecp163PendingMail = null;
@@ -5971,7 +5971,7 @@
       setTimeout(ecp163RefreshStatusBadge, 120);
     });
 
-    // --- ADDED FOR v1.7.5: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
+    // --- ADDED FOR v1.7.6: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
     (async function ecp166PostUpdateRefresh() {
       const VER_KEY = 'ecp_last_launched_app_version';
       try {
@@ -6026,7 +6026,7 @@
       } catch (e) {}
     })();
 
-    // --- ADDED FOR v1.7.5: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
+    // --- ADDED FOR v1.7.6: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
     (async function ecp169AutoCheckAndRefreshCacheOnOpen() {
       const SESSION_CHECK_KEY = 'ecp_169_checked_on_open';
       const RELOADED_VER_KEY = 'ecp_169_auto_reloaded_ver';
@@ -6129,7 +6129,7 @@
     window.addEventListener('resize', ecp170SyncHeaderOffset);
     document.addEventListener('DOMContentLoaded', () => setTimeout(ecp170SyncHeaderOffset, 80));
 
-    // --- ADDED FOR v1.7.5: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
+    // --- ADDED FOR v1.7.6: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
     const ECP_171_REMINDER_CFG_KEY = 'ecp_171_reminders_cfg_v1';
     const ECP_171_SENT_LOG_KEY = 'ecp_171_reminders_sent_v1';
 
@@ -6447,7 +6447,7 @@
     })();
 </script>
 
-  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.7.5) -->
+  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.7.6) -->
   <div id="ecp163MailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecp163CloseMailModal()">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl border border-[#DCE3F0]">
       <div class="text-sm font-bold text-[#041E49]">Wybierz format załącznika</div>
