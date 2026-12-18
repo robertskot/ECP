@@ -367,15 +367,20 @@
       border-color: #991B1B !important;
     }
 
-    /* ADDED FOR v1.7.7-v3: DARK THEME FIX FOR SAVE BUTTON & WIDGET TIP */
-    body.dark-mode #saveBtn:not(.ecp-save-blink),
-    html.dark-mode #saveBtn:not(.ecp-save-blink),
-    body.dark #saveBtn:not(.ecp-save-blink),
-    html.dark #saveBtn:not(.ecp-save-blink),
-    [data-theme="dark"] #saveBtn:not(.ecp-save-blink) {
-      background-color: #2563EB !important;
+    /* ADDED FOR v1.7.7-v4: THEME-MATCHED SAVE BUTTON (LIGHT & DARK) */
+    #saveBtn:not(.ecp-save-blink) {
+      background-color: #0B57D0 !important;
       color: #FFFFFF !important;
-      border-color: #60A5FA !important;
+      border-color: #0945A5 !important;
+    }
+    html.dark-mode #saveBtn:not(.ecp-save-blink),
+    body.dark-mode #saveBtn:not(.ecp-save-blink),
+    html.dark #saveBtn:not(.ecp-save-blink),
+    body.dark #saveBtn:not(.ecp-save-blink),
+    [data-theme="dark"] #saveBtn:not(.ecp-save-blink) {
+      background-color: #1E293B !important;
+      color: #E2E8F0 !important;
+      border-color: #334155 !important;
     }
     body.dark-mode #ecpWidgetTipBox,
     body.dark-mode #ecpWidgetTipText,
@@ -5286,6 +5291,7 @@
       } catch (e) {}
       applyThemeMode(next);
       showToast(next === 'dark' ? 'Włączono motyw ciemny' : 'Włączono motyw jasny');
+      try { ecpUpdateSaveBlink(); } catch (e) {}
     }
 
     // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.7.7) ---
@@ -6545,10 +6551,15 @@
       }
       function ecpApplySaveBtnTheme(btn, isDark) {
         if (!btn) return;
-        // Uniwersalny kolor dopasowany do obu motywów (niebieski akcent)
-        btn.style.setProperty('background-color', '#2563EB', 'important');
-        btn.style.setProperty('color', '#FFFFFF', 'important');
-        btn.style.setProperty('border-color', isDark ? '#60A5FA' : '#1D4ED8', 'important');
+        if (isDark) {
+          btn.style.setProperty('background-color', '#1E293B', 'important');
+          btn.style.setProperty('color', '#E2E8F0', 'important');
+          btn.style.setProperty('border-color', '#334155', 'important');
+        } else {
+          btn.style.setProperty('background-color', '#0B57D0', 'important');
+          btn.style.setProperty('color', '#FFFFFF', 'important');
+          btn.style.setProperty('border-color', '#0945A5', 'important');
+        }
 
         const tipBox = document.getElementById('ecpWidgetTipBox');
         const tipText = document.getElementById('ecpWidgetTipText');
