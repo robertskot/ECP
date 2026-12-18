@@ -727,7 +727,7 @@
           </button>
         </div>
         <div class="mt-2 pt-2 border-t border-[#E2E8F0] text-[11px] leading-snug text-[#334155]">
-          <strong>Wskazówka (powiadomienia w tle):</strong> dla prawidłowego działania powiadomień w tle należy uruchomić dostępne widżety (<strong>Aktualny dzień</strong> oraz <strong>Kalendarz ECP</strong>) na ekranie głównym.
+          <strong>Wskazówka:</strong> dla lepszego działania powiadomień w tle uruchom dostępne widżety (<strong>Aktualny dzień</strong> lub <strong>Kalendarz ECP</strong>) na ekranie głównym.
         </div>
       </div>
 
@@ -6494,11 +6494,41 @@
     (function() {
       const FIRST_RUN_KEY = 'ecp_v177_first_run_save_pending';
       const REPORT_KEY = 'ecp_v177_report_save_pending';
+      function ecpIsDarkTheme() {
+        const root = document.documentElement;
+        const body = document.body;
+        const attrTheme = (root && (root.getAttribute('data-theme') || root.dataset.theme)) || (body && (body.getAttribute('data-theme') || body.dataset.theme)) || '';
+        if (String(attrTheme).toLowerCase().includes('dark')) return true;
+        if ((root && (root.classList.contains('dark') || root.classList.contains('theme-dark'))) ||
+            (body && (body.classList.contains('dark') || body.classList.contains('theme-dark')))) return true;
+        const saved = (localStorage.getItem('ecp_theme') || localStorage.getItem('theme') || localStorage.getItem('appTheme') || '').toLowerCase();
+        if (saved.includes('dark') || saved === 'ciemny') return true;
+        return false;
+      }
+      function ecpApplySaveBtnTheme(btn, isDark) {
+        if (!btn) return;
+        if (isDark) {
+          btn.style.setProperty('background-color', '#1E293B', 'important');
+          btn.style.setProperty('color', '#F8FAFC', 'important');
+          btn.style.setProperty('border-color', '#334155', 'important');
+        } else {
+          btn.style.setProperty('background-color', '#E8F0FE', 'important');
+          btn.style.setProperty('color', '#041E49', 'important');
+          btn.style.setProperty('border-color', '#C2D7FA', 'important');
+        }
+      }
       function ecpUpdateSaveBlink() {
         const btn = document.getElementById('saveBtn');
         if (!btn) return;
         const needSave = localStorage.getItem(FIRST_RUN_KEY) === '1' || localStorage.getItem(REPORT_KEY) === '1';
         btn.classList.toggle('ecp-save-blink', needSave);
+        if (needSave) {
+          btn.style.removeProperty('background-color');
+          btn.style.removeProperty('color');
+          btn.style.removeProperty('border-color');
+        } else {
+          ecpApplySaveBtnTheme(btn, ecpIsDarkTheme());
+        }
       }
       window.ecpRequestSaveBlink = function(reason) {
         if (reason === 'report') localStorage.setItem(REPORT_KEY, '1');
