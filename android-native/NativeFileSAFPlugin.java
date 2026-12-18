@@ -841,23 +841,7 @@ public class NativeFileSAFPlugin extends Plugin {
                 .putBoolean("newYearGenerated", newYearGenerated)
                 .apply();
 
-            android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-            Intent alarmIntent = new Intent(ctx, EcpReminderAlarmReceiver.class);
-            alarmIntent.setAction("pl.robertskot.ewidencjaczasupracy.ACTION_CHECK_WORK_REMINDERS");
-            int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
-            }
-            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, 1770, alarmIntent, flags);
-
-            if (am != null) {
-                am.cancel(pi);
-                if (enabled) {
-                    long intervalMs = 15L * 60L * 1000L;
-                    long triggerAt = System.currentTimeMillis() + 60_000L;
-                    am.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, triggerAt, intervalMs, pi);
-                }
-            }
+            EcpReminderAlarmReceiver.scheduleAlarm(ctx, enabled);
 
             JSObject ret = new JSObject();
             ret.put("synced", true);
@@ -869,8 +853,31 @@ public class NativeFileSAFPlugin extends Plugin {
     }
 
     public static class EcpReminderAlarmReceiver extends android.content.BroadcastReceiver {
-        @Override
-        public void onReceive(Context context, Intent intent) {
+        public static void scheduleAlarm(Context ctx, boolean enabled) {
+            if (ctx == null) return;
+            try {
+                android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                Intent alarmIntent = new Intent(ctx, EcpReminderAlarmReceiver.class);
+                alarmIntent.setAction("pl.robertskot.ewidencjaczasupracy.ACTION_CHECK_WORK_REMINDERS");
+                int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+                }
+                android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, 1770, alarmIntent, flags);
+                if (am == null) return;
+                am.cancel(pi);
+                if (!enabled) return;
+                long now = System.currentTimeMillis();
+                long triggerAt = now + 60_000L;
+                long intervalMs = 5L * 60L * 1000L;
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+                am.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, triggerAt, intervalMs, pi);
+            } catch (Throwable ignored) {}
+        }
+
+        public static void runReminderCheck(Context context) {
             if (context == null) return;
             try {
                 android.content.SharedPreferences prefs = context.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
@@ -895,40 +902,41 @@ public class NativeFileSAFPlugin extends Plugin {
                 );
 
                 org.json.JSONObject map = new org.json.JSONObject(workDatesJson);
-                if (!map.has(todayStr)) return;
-                org.json.JSONObject dayInfo = map.optJSONObject(todayStr);
-                if (dayInfo == null) return;
+                if (map.has(todayStr)) {
+                    org.json.JSONObject dayInfo = map.optJSONObject(todayStr);
+                    if (dayInfo != null) {
+                        boolean isWorkNoAbsence = dayInfo.optBoolean("workNoAbsence", false);
+                        boolean hasInTime = dayInfo.optBoolean("hasInTime", false);
+                        if (isWorkNoAbsence) {
+                            String notifiedKeyPrefix = "notified_" + todayStr + "_";
+                            if (nowMins >= startMins && !hasInTime) {
+                                String kIn = notifiedKeyPrefix + "in";
+                                if (!prefs.getBoolean(kIn, false)) {
+                                    prefs.edit().putBoolean(kIn, true).apply();
+                                    postSystemNotification(
+                                        context,
+                                        "Brak godziny wejścia (" + todayStr + ")",
+                                        "Planowany start o " + String.format(java.util.Locale.US, "%02d:00", startHour) + ". Uzupełnij czas wejścia w ewidencji.",
+                                        todayStr,
+                                        1701
+                                    );
+                                }
+                            }
 
-                boolean isWorkNoAbsence = dayInfo.optBoolean("workNoAbsence", false);
-                boolean hasInTime = dayInfo.optBoolean("hasInTime", false);
-                if (!isWorkNoAbsence) return;
-
-                String notifiedKeyPrefix = "notified_" + todayStr + "_";
-                if (nowMins >= startMins && !hasInTime) {
-                    String kIn = notifiedKeyPrefix + "in";
-                    if (!prefs.getBoolean(kIn, false)) {
-                        prefs.edit().putBoolean(kIn, true).apply();
-                        postSystemNotification(
-                            context,
-                            "Brak godziny wejścia (" + todayStr + ")",
-                            "Planowany start o " + String.format(java.util.Locale.US, "%02d:00", startHour) + ". Uzupełnij czas wejścia w ewidencji.",
-                            todayStr,
-                            1701
-                        );
-                    }
-                }
-
-                if (nowMins >= endMins) {
-                    String kOut = notifiedKeyPrefix + "end";
-                    if (!prefs.getBoolean(kOut, false)) {
-                        prefs.edit().putBoolean(kOut, true).apply();
-                        postSystemNotification(
-                            context,
-                            "Koniec regulaminowego czasu pracy (" + todayStr + ")",
-                            "Ukończono regulaminowy czas pracy (do " + String.format(java.util.Locale.US, "%02d:00", endHour) + "). Sprawdź i uzupełnij godzinę wyjścia.",
-                            todayStr,
-                            1702
-                        );
+                            if (nowMins >= endMins) {
+                                String kOut = notifiedKeyPrefix + "end";
+                                if (!prefs.getBoolean(kOut, false)) {
+                                    prefs.edit().putBoolean(kOut, true).apply();
+                                    postSystemNotification(
+                                        context,
+                                        "Koniec regulaminowego czasu pracy (" + todayStr + ")",
+                                        "Ukończono regulaminowy czas pracy (do " + String.format(java.util.Locale.US, "%02d:00", endHour) + "). Sprawdź i uzupełnij godzinę wyjścia.",
+                                        todayStr,
+                                        1702
+                                    );
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -950,7 +958,15 @@ public class NativeFileSAFPlugin extends Plugin {
                         );
                     }
                 }
+
+                scheduleAlarm(context, true);
             } catch (Throwable ignored) {}
+        }
+
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (context == null) return;
+            runReminderCheck(context);
         }
     }
 }

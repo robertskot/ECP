@@ -57,6 +57,7 @@ public class EcpCalendarWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        try { NativeFileSAFPlugin.EcpReminderAlarmReceiver.runReminderCheck(context); } catch (Throwable ignored) {}
         super.onReceive(context, intent);
         if (context == null || intent == null) return;
         String action = intent.getAction();
