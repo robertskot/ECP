@@ -6650,9 +6650,25 @@
         ecpUpdateSaveBlink();
       };
       document.addEventListener('DOMContentLoaded', function() {
-        if (!localStorage.getItem('ecp_v177_initialized')) {
+        const anyPriorInit =
+          localStorage.getItem('ecp_v177_initialized') ||
+          localStorage.getItem('ecp_v178_initialized') ||
+          localStorage.getItem('ecp_initialized') ||
+          localStorage.getItem('ecp_theme_mode') ||
+          localStorage.getItem('ecp_state_v1') ||
+          localStorage.getItem('ecpAppState');
+        if (!anyPriorInit) {
           localStorage.setItem('ecp_v177_initialized', '1');
           localStorage.setItem(FIRST_RUN_KEY, '1');
+          setTimeout(function() {
+            if (typeof window.ecpShowSaveRequiredNotice === 'function') {
+              window.ecpShowSaveRequiredNotice(
+                'Pierwsze uruchomienie aplikacji ECP. Zapisz arkusz przyciskiem Zapisz, aby zapewnić poprawne działanie aplikacji oraz automatyczne nadpisywanie pliku w przyszłości.'
+              );
+            }
+          }, 450);
+        } else {
+          localStorage.setItem('ecp_v177_initialized', '1');
         }
         ecpUpdateSaveBlink();
         const origToast = window.showToast;
