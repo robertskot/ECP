@@ -867,13 +867,61 @@ public class NativeFileSAFPlugin extends Plugin {
                 if (am == null) return;
                 am.cancel(pi);
                 if (!enabled) return;
+
+                android.content.SharedPreferences prefs = ctx.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
+                int startHour = prefs.getInt("startHour", 8);
+                int endHour = prefs.getInt("endHour", 16);
+
                 long now = System.currentTimeMillis();
-                long triggerAt = now + 60_000L;
-                long intervalMs = 5L * 60L * 1000L;
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                cal.setTimeInMillis(now);
+
+                long nextTarget = 0L;
+                int[] candidateMins = new int[] {
+                    Math.max(0, startHour * 60 - 60),
+                    startHour * 60,
+                    endHour * 60
+                };
+                for (int mins : candidateMins) {
+                    java.util.Calendar c = (java.util.Calendar) cal.clone();
+                    c.set(java.util.Calendar.HOUR_OF_DAY, mins / 60);
+                    c.set(java.util.Calendar.MINUTE, mins % 60);
+                    c.set(java.util.Calendar.SECOND, 5);
+                    c.set(java.util.Calendar.MILLISECOND, 0);
+                    long t = c.getTimeInMillis();
+                    if (t > now + 5_000L && (nextTarget == 0L || t < nextTarget)) {
+                        nextTarget = t;
+                    }
+                }
+                if (nextTarget == 0L) {
+                    java.util.Calendar c = (java.util.Calendar) cal.clone();
+                    c.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                    int firstMin = Math.max(0, startHour * 60 - 60);
+                    c.set(java.util.Calendar.HOUR_OF_DAY, firstMin / 60);
+                    c.set(java.util.Calendar.MINUTE, firstMin % 60);
+                    c.set(java.util.Calendar.SECOND, 5);
+                    c.set(java.util.Calendar.MILLISECOND, 0);
+                    nextTarget = c.getTimeInMillis();
+                }
+
+                long fallbackTarget = now + (5L * 60L * 1000L);
+                long triggerAt = Math.min(nextTarget, fallbackTarget);
+
+                boolean scheduledExact = false;
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    if (am.canScheduleExactAlarms()) {
+                        am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                        scheduledExact = true;
+                    }
+                } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    scheduledExact = true;
+                }
+
+                if (!scheduledExact && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                     am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
                 }
-                am.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, triggerAt, intervalMs, pi);
+                am.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, now + 60_000L, 15L * 60L * 1000L, pi);
             } catch (Throwable ignored) {}
         }
 
