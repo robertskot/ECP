@@ -369,9 +369,9 @@
 
     /* ADDED FOR v1.7.7-v5: LIGHT PINK SAVE BUTTON IN LIGHT MODE + STICKY BOTTOM BAR IN #moreModal */
     #saveBtn:not(.ecp-save-blink) {
-      background-color: #FBCFE8 !important;
-      color: #831843 !important;
-      border-color: #F472B6 !important;
+      background-color: #FEE2E2 !important;
+      color: #991B1B !important;
+      border-color: #FCA5A5 !important;
     }
     html.dark-mode #saveBtn:not(.ecp-save-blink),
     body.dark-mode #saveBtn:not(.ecp-save-blink),
@@ -1023,6 +1023,28 @@
       <button onclick="closeHelpModal()" class="w-full py-2.5 rounded-xl bg-[#0B57D0] text-white text-xs font-bold">
         Rozumiem
       </button>
+    </div>
+  </div>
+
+  
+  <!-- SAVE REQUIRED POPUP NOTICE (v1.7.7-v7) -->
+  <div id="ecpSaveRequiredModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this)ecpCloseSaveRequiredNotice()">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl border border-red-200 text-[#1F1F1F]">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">💾</span>
+        <h3 class="text-base font-bold text-[#991B1B]">Wymagany zapis pliku ECP</h3>
+      </div>
+      <p id="ecpSaveRequiredMessage" class="text-xs leading-relaxed text-[#334155]">
+        Pierwsze uruchomienie lub wygenerowanie nowego roku wymaga najpierw zapisania pliku. Zapisz arkusz przyciskiem <strong>💾 Zapisz</strong>, aby aplikacja działała poprawnie i mogła automatycznie nadpisywać plik w przyszłości.
+      </p>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="ecpCloseSaveRequiredNotice(); if (typeof overwriteOrSaveExcel === 'function') overwriteOrSaveExcel();" class="flex-1 py-2.5 px-3 rounded-xl bg-[#DC2626] text-white text-xs font-bold active:scale-95 transition">
+          💾 Zapisz teraz
+        </button>
+        <button type="button" onclick="ecpCloseSaveRequiredNotice()" class="py-2.5 px-3 rounded-xl bg-[#F1F5F9] text-[#041E49] text-xs font-bold">
+          Później
+        </button>
+      </div>
     </div>
   </div>
 
@@ -6588,9 +6610,9 @@
           btn.style.setProperty('color', '#E2E8F0', 'important');
           btn.style.setProperty('border-color', '#334155', 'important');
         } else {
-          btn.style.setProperty('background-color', '#FBCFE8', 'important');
-          btn.style.setProperty('color', '#831843', 'important');
-          btn.style.setProperty('border-color', '#F472B6', 'important');
+          btn.style.setProperty('background-color', '#FEE2E2', 'important');
+          btn.style.setProperty('color', '#991B1B', 'important');
+          btn.style.setProperty('border-color', '#FCA5A5', 'important');
         }
 
         const tipBox = document.getElementById('ecpWidgetTipBox');
@@ -6648,7 +6670,72 @@
           };
         }
       });
-      setInterval(ecpUpdateSaveBlink, 1200);
+      window.ecpShowSaveRequiredNotice = function(msg) {
+        try {
+          const modal = document.getElementById('ecpSaveRequiredModal');
+          const msgEl = document.getElementById('ecpSaveRequiredMessage');
+          if (msgEl && msg) msgEl.textContent = msg;
+          if (modal) modal.classList.remove('hidden');
+        } catch (e) {}
+      };
+      window.ecpCloseSaveRequiredNotice = function() {
+        try {
+          const modal = document.getElementById('ecpSaveRequiredModal');
+          if (modal) modal.classList.add('hidden');
+        } catch (e) {}
+      };
+      const origShowToastV7 = window.showToast;
+      if (typeof origShowToastV7 === 'function' && !origShowToastV7._ecpV7Hooked) {
+        const wrappedToast = function(msg) {
+          try {
+            const s = String(msg || '').toLowerCase();
+            if (s.includes('zapisan') || s.includes('nadpisan')) {
+              window.ecpClearSaveBlink();
+              window.ecpCloseSaveRequiredNotice();
+            } else if (s.includes('nowy rok') || s.includes('szablon') || s.includes('wygenerowan') || s.includes('raport') || s.includes('wyeksportowan')) {
+              window.ecpRequestSaveBlink('report');
+              if (s.includes('nowy rok') || s.includes('szablon')) {
+                window.ecpShowSaveRequiredNotice('Wygenerowano nowy rok. Zapisz plik przyciskiem Zapisz, aby zapewnić poprawne działanie aplikacji i automatyczne nadpisywanie.');
+              }
+            }
+          } catch (e) {}
+          return origShowToastV7.apply(this, arguments);
+        };
+        wrappedToast._ecpV7Hooked = true;
+        window.showToast = wrappedToast;
+      }
+
+      // Hook createNewYearTemplate to trigger blinking save button + popup banner/modal
+      const origCreateYear = window.createNewYearTemplate;
+      if (typeof origCreateYear === 'function' && !origCreateYear._ecpHooked) {
+        const wrappedYear = async function() {
+          const res = await origCreateYear.apply(this, arguments);
+          try {
+            window.ecpRequestSaveBlink('year');
+            if (typeof window.ecpShowSaveRequiredNotice === 'function') {
+              window.ecpShowSaveRequiredNotice('Wygenerowano nowy rok. Zapisz plik (💾 Zapisz), aby włączyć automatyczne nadpisywanie i zachować dane.');
+            }
+          } catch (e) {}
+          return res;
+        };
+        wrappedYear._ecpHooked = true;
+        window.createNewYearTemplate = wrappedYear;
+      }
+
+      setInterval(function() {
+        ecpUpdateSaveBlink();
+        if (typeof window.createNewYearTemplate === 'function' && !window.createNewYearTemplate._ecpHooked) {
+          const origY = window.createNewYearTemplate;
+          const wrapY = async function() {
+            const r = await origY.apply(this, arguments);
+            window.ecpRequestSaveBlink('year');
+            window.ecpShowSaveRequiredNotice('Wygenerowano nowy rok. Zapisz plik przyciskiem Zapisz, aby zapewnić poprawne działanie aplikacji i automatyczne nadpisywanie.');
+            return r;
+          };
+          wrapY._ecpHooked = true;
+          window.createNewYearTemplate = wrapY;
+        }
+      }, 1200);
     })();
 
   </script>
