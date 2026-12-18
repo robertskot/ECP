@@ -96,7 +96,39 @@ jobs:
           fi
 
           if [ -f "$MANIFEST" ]; then
-            python3 -c 'import pathlib; p = pathlib.Path("android/app/src/main/AndroidManifest.xml"); t = p.read_text(encoding="utf-8"); perms = ["POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "WAKE_LOCK", "SCHEDULE_EXACT_ALARM", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC"]; missing = [f"<uses-permission android:name=\"android.permission.{x}\" />" for x in perms if x not in t]; t = t.replace("<uses-permission android:name=\"android.permission.INTERNET\" />", "<uses-permission android:name=\"android.permission.INTERNET\" />\n    " + "\n    ".join(missing), 1) if missing and "<uses-permission android:name=\"android.permission.INTERNET\" />" in t else t; svc = "        <service android:name=\".EcpReminderForegroundService\" android:enabled=\"true\" android:exported=\"false\" android:foregroundServiceType=\"dataSync\" />\n    </application>"; t = t.replace("</application>", svc, 1) if "EcpReminderForegroundService" not in t and "</application>" in t else t; rcv = "        <receiver android:name=\".NativeFileSAFPlugin$EcpReminderAlarmReceiver\" android:enabled=\"true\" android:exported=\"false\"><intent-filter><action android:name=\"pl.robertskot.ewidencjaczasupracy.ACTION_CHECK_WORK_REMINDERS\" /><action android:name=\"android.intent.action.BOOT_COMPLETED\" /><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\" /></intent-filter></receiver>\n    </application>"; t = t.replace("</application>", rcv, 1) if "EcpReminderAlarmReceiver" not in t and "</application>" in t else t; p.write_text(t, encoding="utf-8")'
+            cat << 'PYEOF' > /tmp/patch_manifest.py
+import pathlib
+
+p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+t = p.read_text(encoding="utf-8")
+
+perms = [
+    "POST_NOTIFICATIONS",
+    "RECEIVE_BOOT_COMPLETED",
+    "WAKE_LOCK",
+    "SCHEDULE_EXACT_ALARM",
+    "FOREGROUND_SERVICE",
+    "FOREGROUND_SERVICE_DATA_SYNC",
+]
+missing = [f'<uses-permission android:name="android.permission.{x}" />' for x in perms if x not in t]
+if missing:
+    insert = "\n    ".join(missing)
+    anchor = '<uses-permission android:name="android.permission.INTERNET" />'
+    if anchor in t:
+        t = t.replace(anchor, anchor + "\n    " + insert, 1)
+
+if "EcpReminderForegroundService" not in t and "</application>" in t:
+    svc = '        <service android:name=".EcpReminderForegroundService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>'
+    t = t.replace("</application>", svc, 1)
+
+if "EcpReminderAlarmReceiver" not in t and "</application>" in t:
+    rcv = '        <receiver android:name=".NativeFileSAFPlugin$EcpReminderAlarmReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="pl.robertskot.ewidencjaczasupracy.ACTION_CHECK_WORK_REMINDERS" /><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>\n    </application>'
+    t = t.replace("</application>", rcv, 1)
+
+p.write_text(t, encoding="utf-8")
+print("Patched AndroidManifest.xml successfully")
+PYEOF
+            python3 /tmp/patch_manifest.py
           fi
 p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
 t = p.read_text(encoding="utf-8")
