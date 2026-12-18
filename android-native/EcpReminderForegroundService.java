@@ -21,7 +21,7 @@ public class EcpReminderForegroundService extends Service {
     public static final int NOTIFICATION_ID = 1790;
     public static final String ACTION_START = "pl.robertskot.ewidencjaczasupracy.ACTION_FG_START";
     public static final String ACTION_STOP = "pl.robertskot.ewidencjaczasupracy.ACTION_FG_STOP";
-    private static final long CHECK_INTERVAL_MS = 60_000L; // co 60 sekund
+    private static final long CHECK_INTERVAL_MS = 60_000L;
 
     private Handler handler;
     private final Runnable checkTask = new Runnable() {
@@ -31,6 +31,7 @@ public class EcpReminderForegroundService extends Service {
                 SharedPreferences prefs = getSharedPreferences(NativeFileSAFPlugin.ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
                 boolean enabled = prefs.getBoolean("enabled", true);
                 if (!enabled) {
+                    stopForegroundCompat();
                     stopSelf();
                     return;
                 }
@@ -42,15 +43,26 @@ public class EcpReminderForegroundService extends Service {
         }
     };
 
+    private void stopForegroundCompat() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(Service.STOP_FOREGROUND_REMOVE);
+            } else {
+                stopForeground(true);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static void startServiceCompat(Context ctx) {
         if (ctx == null) return;
         try {
-            Intent intent = new Intent(ctx, EcpReminderForegroundService.class);
+            Context appCtx = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            Intent intent = new Intent(appCtx, EcpReminderForegroundService.class);
             intent.setAction(ACTION_START);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ctx.startForegroundService(intent);
+                appCtx.startForegroundService(intent);
             } else {
-                ctx.startService(intent);
+                appCtx.startService(intent);
             }
         } catch (Throwable ignored) {}
     }
@@ -58,9 +70,15 @@ public class EcpReminderForegroundService extends Service {
     public static void stopServiceCompat(Context ctx) {
         if (ctx == null) return;
         try {
-            Intent intent = new Intent(ctx, EcpReminderForegroundService.class);
-            intent.setAction(ACTION_STOP);
-            ctx.stopService(intent);
+            Context appCtx = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            Intent stopIntent = new Intent(appCtx, EcpReminderForegroundService.class);
+            stopIntent.setAction(ACTION_STOP);
+            try {
+                appCtx.stopService(stopIntent);
+            } catch (Throwable ignored) {}
+            try {
+                appCtx.stopService(new Intent(appCtx, EcpReminderForegroundService.class));
+            } catch (Throwable ignored) {}
         } catch (Throwable ignored) {}
     }
 
@@ -75,7 +93,10 @@ public class EcpReminderForegroundService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_STOP.equals(action)) {
-            stopForeground(true);
+            if (handler != null) {
+                handler.removeCallbacks(checkTask);
+            }
+            stopForegroundCompat();
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -110,6 +131,7 @@ public class EcpReminderForegroundService extends Service {
         if (handler != null) {
             handler.removeCallbacks(checkTask);
         }
+        stopForegroundCompat();
         super.onDestroy();
     }
 
@@ -153,6 +175,7 @@ public class EcpReminderForegroundService extends Service {
             .setContentTitle("ECP — czuwanie powiadomień")
             .setContentText("Aktywne monitorowanie godzin wejścia i końca pracy")
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(pi)
