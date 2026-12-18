@@ -366,6 +366,34 @@
       color: #FFFFFF !important;
       border-color: #991B1B !important;
     }
+
+    /* ADDED FOR v1.7.7-v3: DARK THEME FIX FOR SAVE BUTTON & WIDGET TIP */
+    body.dark-mode #saveBtn:not(.ecp-save-blink),
+    html.dark-mode #saveBtn:not(.ecp-save-blink),
+    body.dark #saveBtn:not(.ecp-save-blink),
+    html.dark #saveBtn:not(.ecp-save-blink),
+    [data-theme="dark"] #saveBtn:not(.ecp-save-blink) {
+      background-color: #2563EB !important;
+      color: #FFFFFF !important;
+      border-color: #60A5FA !important;
+    }
+    body.dark-mode #ecpWidgetTipBox,
+    body.dark-mode #ecpWidgetTipText,
+    body.dark-mode #ecpWidgetTipText strong,
+    html.dark-mode #ecpWidgetTipBox,
+    html.dark-mode #ecpWidgetTipText,
+    html.dark-mode #ecpWidgetTipText strong,
+    body.dark #ecpWidgetTipBox,
+    body.dark #ecpWidgetTipText,
+    body.dark #ecpWidgetTipText strong,
+    html.dark #ecpWidgetTipBox,
+    html.dark #ecpWidgetTipText,
+    html.dark #ecpWidgetTipText strong,
+    [data-theme="dark"] #ecpWidgetTipBox,
+    [data-theme="dark"] #ecpWidgetTipText,
+    [data-theme="dark"] #ecpWidgetTipText strong {
+      color: #FFFFFF !important;
+    }
 </style>
 </head>
 <body class="pb-24">
@@ -726,8 +754,8 @@
             🔋 Ustawienia baterii
           </button>
         </div>
-        <div class="mt-2 pt-2 border-t border-[#E2E8F0] text-[11px] leading-snug text-[#334155]">
-          <strong>Wskazówka:</strong> dla lepszego działania powiadomień w tle uruchom dostępne widżety (<strong>Aktualny dzień</strong> lub <strong>Kalendarz ECP</strong>) na ekranie głównym.
+        <div id="ecpWidgetTipBox" class="mt-2 pt-2 border-t border-[#E2E8F0] text-[11px] leading-snug text-[#334155]">
+          <span id="ecpWidgetTipText"><strong>Wskazówka:</strong> dla lepszego działania powiadomień w tle uruchom dostępne widżety (<strong>Aktualny dzień</strong> lub <strong>Kalendarz ECP</strong>) na ekranie głównym.</span>
         </div>
       </div>
 
@@ -6499,22 +6527,38 @@
         const body = document.body;
         const attrTheme = (root && (root.getAttribute('data-theme') || root.dataset.theme)) || (body && (body.getAttribute('data-theme') || body.dataset.theme)) || '';
         if (String(attrTheme).toLowerCase().includes('dark')) return true;
-        if ((root && (root.classList.contains('dark') || root.classList.contains('theme-dark'))) ||
-            (body && (body.classList.contains('dark') || body.classList.contains('theme-dark')))) return true;
+        if ((root && (root.classList.contains('dark') || root.classList.contains('dark-mode') || root.classList.contains('theme-dark'))) ||
+            (body && (body.classList.contains('dark') || body.classList.contains('dark-mode') || body.classList.contains('theme-dark')))) return true;
+        try {
+          if (body) {
+            const bg = getComputedStyle(body).backgroundColor || '';
+            const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+            if (m) {
+              const lum = 0.2126 * Number(m[1]) + 0.7152 * Number(m[2]) + 0.0722 * Number(m[3]);
+              if (lum < 90) return true;
+            }
+          }
+        } catch (e) {}
         const saved = (localStorage.getItem('ecp_theme') || localStorage.getItem('theme') || localStorage.getItem('appTheme') || '').toLowerCase();
         if (saved.includes('dark') || saved === 'ciemny') return true;
         return false;
       }
       function ecpApplySaveBtnTheme(btn, isDark) {
         if (!btn) return;
-        if (isDark) {
-          btn.style.setProperty('background-color', '#1E293B', 'important');
-          btn.style.setProperty('color', '#F8FAFC', 'important');
-          btn.style.setProperty('border-color', '#334155', 'important');
-        } else {
-          btn.style.setProperty('background-color', '#E8F0FE', 'important');
-          btn.style.setProperty('color', '#041E49', 'important');
-          btn.style.setProperty('border-color', '#C2D7FA', 'important');
+        // Uniwersalny kolor dopasowany do obu motywów (niebieski akcent)
+        btn.style.setProperty('background-color', '#2563EB', 'important');
+        btn.style.setProperty('color', '#FFFFFF', 'important');
+        btn.style.setProperty('border-color', isDark ? '#60A5FA' : '#1D4ED8', 'important');
+
+        const tipBox = document.getElementById('ecpWidgetTipBox');
+        const tipText = document.getElementById('ecpWidgetTipText');
+        const colorVal = isDark ? '#FFFFFF' : '#334155';
+        if (tipBox) tipBox.style.setProperty('color', colorVal, 'important');
+        if (tipText) {
+          tipText.style.setProperty('color', colorVal, 'important');
+          tipText.querySelectorAll('strong').forEach(function(el) {
+            el.style.setProperty('color', isDark ? '#FFFFFF' : '#041E49', 'important');
+          });
         }
       }
       function ecpUpdateSaveBlink() {
