@@ -79,6 +79,9 @@ jobs:
             [ -f "$SRC_ROOT/EcpCalendarWidgetProvider.java" ] && cp -f "$SRC_ROOT/EcpCalendarWidgetProvider.java" "$PKG_DIR/EcpCalendarWidgetProvider.java" && break
           done
           for SRC_ROOT in "android-native" "."; do
+            [ -f "$SRC_ROOT/EcpReminderForegroundService.java" ] && cp -f "$SRC_ROOT/EcpReminderForegroundService.java" "$PKG_DIR/EcpReminderForegroundService.java" && break
+          done
+          for SRC_ROOT in "android-native" "."; do
             [ -f "$SRC_ROOT/ecp_calendar_widget.xml" ] && cp -f "$SRC_ROOT/ecp_calendar_widget.xml" "$RES_DIR/layout/ecp_calendar_widget.xml" && break
           done
           for SRC_ROOT in "android-native" "."; do
