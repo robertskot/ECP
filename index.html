@@ -428,6 +428,22 @@
       background-color: #1E293B !important;
       border-top-color: #334155 !important;
     }
+
+    /* ADDED FOR v1.7.8: LOCK BACKGROUND SCROLL WHEN #moreModal IS OPEN */
+    html.ecp-more-open,
+    body.ecp-more-open {
+      overflow: hidden !important;
+      height: 100% !important;
+      touch-action: none !important;
+    }
+    #moreModal {
+      overscroll-behavior: contain;
+      touch-action: none;
+    }
+    #moreModal .ecp-more-scroll-body {
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
 </style>
 </head>
 <body class="pb-24">
@@ -6652,6 +6668,64 @@
           window.createNewYearTemplate = wrapY;
         }
       }, 1200);
+    })();
+
+  
+    // --- ADDED FOR v1.7.8: LOCK MAIN WINDOW SCROLL WHILE #moreModal IS OPEN ---
+    (function() {
+      let savedScrollY = 0;
+      let isLocked = false;
+      function setMoreModalScrollLock(locked) {
+        const modal = document.getElementById('moreModal');
+        const shouldLock = Boolean(locked);
+        if (shouldLock && !isLocked) {
+          savedScrollY = window.scrollY || window.pageYOffset || 0;
+          isLocked = true;
+          document.documentElement.classList.add('ecp-more-open');
+          document.body.classList.add('ecp-more-open');
+          document.body.style.position = 'fixed';
+          document.body.style.top = `-${savedScrollY}px`;
+          document.body.style.left = '0';
+          document.body.style.right = '0';
+          document.body.style.width = '100%';
+          const scroller = modal ? modal.querySelector('.ecp-more-scroll-body') : null;
+          if (scroller) scroller.scrollTop = 0;
+        } else if (!shouldLock && isLocked) {
+          isLocked = false;
+          document.documentElement.classList.remove('ecp-more-open');
+          document.body.classList.remove('ecp-more-open');
+          document.body.style.position = '';
+          document.body.style.top = '';
+          document.body.style.left = '';
+          document.body.style.right = '';
+          document.body.style.width = '';
+          window.scrollTo(0, savedScrollY);
+        }
+      }
+      window.ecpSetMoreModalScrollLock = setMoreModalScrollLock;
+
+      document.addEventListener('DOMContentLoaded', function() {
+        const origToggle = window.toggleMoreModal;
+        if (typeof origToggle === 'function' && !origToggle._ecpLockHooked) {
+          const wrapped = function(show) {
+            const res = origToggle.apply(this, arguments);
+            const modal = document.getElementById('moreModal');
+            const open = typeof show === 'boolean' ? show : (modal && !modal.classList.contains('hidden'));
+            setMoreModalScrollLock(open);
+            return res;
+          };
+          wrapped._ecpLockHooked = true;
+          window.toggleMoreModal = wrapped;
+        }
+
+        const modal = document.getElementById('moreModal');
+        if (modal && typeof MutationObserver !== 'undefined') {
+          const obs = new MutationObserver(function() {
+            setMoreModalScrollLock(!modal.classList.contains('hidden'));
+          });
+          obs.observe(modal, { attributes: true, attributeFilter: ['class'] });
+        }
+      });
     })();
 
   </script>
