@@ -4,7 +4,7 @@
   "description": "Wieloletni arkusz czasu pracy i urlopów (.xlsx)",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#F6F8FC",
   "theme_color": "#0B57D0",
