@@ -961,9 +961,24 @@ public class NativeFileSAFPlugin extends Plugin {
                         boolean isWorkNoAbsence = dayInfo.optBoolean("workNoAbsence", false);
                         boolean hasInTime = dayInfo.optBoolean("hasInTime", false);
                         if (isWorkNoAbsence) {
+                            boolean hasOutTime = dayInfo.optBoolean("hasOutTime", false);
+                            try {
+                                android.content.SharedPreferences wPrefs = context.getSharedPreferences("ecp_today_widget_prefs", Context.MODE_PRIVATE);
+                                String wJson = wPrefs.getString("days_json", "");
+                                if (wJson == null || wJson.isEmpty()) wJson = wPrefs.getString("queued_edits_json", "");
+                                if (wJson != null && wJson.contains(todayStr)) {
+                                    if (wJson.contains("\"inTime\":\"") && !wJson.contains("\"inTime\":\"\"")) hasInTime = true;
+                                    if (wJson.contains("\"outTime\":\"") && !wJson.contains("\"outTime\":\"\"")) hasOutTime = true;
+                                }
+                            } catch (Exception ignoredWidget) {}
+
                             String notifiedKeyPrefix = "notified_" + todayStr + "_";
-                            if (nowMins >= startMins && !hasInTime) {
-                                String kIn = notifiedKeyPrefix + "in";
+                            String kIn = notifiedKeyPrefix + "in";
+                            String kOut = notifiedKeyPrefix + "end";
+
+                            if (hasInTime) {
+                                prefs.edit().remove(kIn).apply();
+                            } else if (nowMins >= startMins) {
                                 if (!prefs.getBoolean(kIn, false)) {
                                     prefs.edit().putBoolean(kIn, true).apply();
                                     postSystemNotification(
@@ -976,8 +991,9 @@ public class NativeFileSAFPlugin extends Plugin {
                                 }
                             }
 
-                            if (nowMins >= endMins) {
-                                String kOut = notifiedKeyPrefix + "end";
+                            if (hasOutTime) {
+                                prefs.edit().remove(kOut).apply();
+                            } else if (nowMins >= endMins) {
                                 if (!prefs.getBoolean(kOut, false)) {
                                     prefs.edit().putBoolean(kOut, true).apply();
                                     postSystemNotification(
