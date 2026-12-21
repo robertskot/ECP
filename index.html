@@ -6392,6 +6392,9 @@
     }
 
     async function ecp171EvaluateNow(allowToastFallback = false) {
+      // Wariant A (v1.7.9): Powiadomienia o braku wejścia/wyjścia i nowym roku wysyła
+      // wyłącznie natywny mechanizm / usługa w tle (niezależnie od widżetu i stanu otwarcia aplikacji).
+      // W aplikacji synchronizujemy jedynie rejestr wysłanych kluczy, aby uniknąć duplikatów.
       const cfg = ecp171GetReminderCfg();
       if (!cfg.enabled) return;
       if (!cfg.missingIn && !cfg.shiftEnd) return;
@@ -6417,66 +6420,36 @@
       const startMins = sched.startHour * 60;
       const endMins = sched.endHour * 60;
 
-      // v1.7.9: Dodatkowy mechanizm sprawdzający przed wysłaniem powiadomienia z aplikacji
-      // Uwzględnia godziny wpisane w aplikacji ORAZ w widżecie (jeśli dostępne w pamięci/stanie).
-      const hasOutTime = Boolean(dayRow.outTime && String(dayRow.outTime).trim());
-      const widgetTimes = (typeof ecp179ReadWidgetDayTimes === 'function') ? ecp179ReadWidgetDayTimes(dateStr) : { hasIn: false, hasOut: false };
+      const widgetTimes = (typeof ecp179ReadWidgetDayTimes === 'function')
+        ? ecp179ReadWidgetDayTimes(dateStr)
+        : { hasIn: false, hasOut: false };
       const hasInTime = Boolean(dayRow.inTime && String(dayRow.inTime).trim()) || Boolean(widgetTimes.hasIn);
-      const hasAnyOutTime = hasOutTime || Boolean(widgetTimes.hasOut);
-
+      const hasOutTime = Boolean(dayRow.outTime && String(dayRow.outTime).trim()) || Boolean(widgetTimes.hasOut);
       const sentSet = ecp171GetSentSet();
 
       if (cfg.missingIn && nowMins >= startMins && !hasInTime) {
         const kIn = `${dateStr}__in`;
-        if (!sentSet.has(kIn)) {
-          const alreadyNotifiedNative = (typeof ecp179WasNativeNotified === 'function') ? await ecp179WasNativeNotified(dateStr, 'in') : false;
-          if (alreadyNotifiedNative) {
-            ecp171MarkSent(kIn);
-          } else {
-            ecp171MarkSent(kIn);
-            const title = `Brak godziny wejścia (${dateStr})`;
-            const text = `Planowany start o ${sched.startStr}. Uzupełnij czas wejścia w ewidencji.`;
-            let shownNative = false;
-            if (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function') {
-              const res = await window.AndroidFileHelper.showWorkReminderNotification({
-                title,
-                text,
-                dateStr,
-                notifId: 1701
-              });
-              shownNative = Boolean(res && res.shown);
-            }
-            if (!shownNative && allowToastFallback && typeof showToast === 'function') {
-              showToast(`${title}: ${text}`);
-            }
-          }
+        const alreadyNative = (typeof ecp179WasNativeNotified === 'function')
+          ? await ecp179WasNativeNotified(dateStr, 'in')
+          : false;
+        if (alreadyNative || (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function')) {
+          ecp171MarkSent(kIn);
+        } else if (!sentSet.has(kIn) && allowToastFallback && typeof showToast === 'function') {
+          ecp171MarkSent(kIn);
+          showToast(`Brak godziny wejścia (${dateStr}): Planowany start o ${sched.startStr}. Uzupełnij czas wejścia w ewidencji.`);
         }
       }
 
-      if (cfg.shiftEnd && nowMins >= endMins && !hasAnyOutTime) {
+      if (cfg.shiftEnd && nowMins >= endMins && !hasOutTime) {
         const kEnd = `${dateStr}__end`;
-        if (!sentSet.has(kEnd)) {
-          const alreadyNotifiedNative = (typeof ecp179WasNativeNotified === 'function') ? await ecp179WasNativeNotified(dateStr, 'out') : false;
-          if (alreadyNotifiedNative) {
-            ecp171MarkSent(kEnd);
-          } else {
-            ecp171MarkSent(kEnd);
-            const title = `Koniec regulaminowego czasu pracy (${dateStr})`;
-            const text = `Ukończono regulaminowy czas pracy (do ${sched.endStr}). Sprawdź i uzupełnij godzinę wyjścia.`;
-            let shownNative = false;
-            if (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function') {
-              const res = await window.AndroidFileHelper.showWorkReminderNotification({
-                title,
-                text,
-                dateStr,
-                notifId: 1702
-              });
-              shownNative = Boolean(res && res.shown);
-            }
-            if (!shownNative && allowToastFallback && typeof showToast === 'function') {
-              showToast(`${title}: ${text}`);
-            }
-          }
+        const alreadyNative = (typeof ecp179WasNativeNotified === 'function')
+          ? await ecp179WasNativeNotified(dateStr, 'out')
+          : false;
+        if (alreadyNative || (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function')) {
+          ecp171MarkSent(kEnd);
+        } else if (!sentSet.has(kEnd) && allowToastFallback && typeof showToast === 'function') {
+          ecp171MarkSent(kEnd);
+          showToast(`Koniec regulaminowego czasu pracy (${dateStr}): Ukończono regulaminowy czas pracy (do ${sched.endStr}). Sprawdź i uzupełnij godzinę wyjścia.`);
         }
       }
 
@@ -6485,25 +6458,13 @@
       const nyRemindMins = Math.max(0, startMins - 60);
       if (!nyGenerated && firstWorkStr && dateStr === firstWorkStr && nowMins >= nyRemindMins) {
         const kNy = `newyear_${yyyy}`;
-        if (!sentSet.has(kNy)) {
+        if (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function') {
+          ecp171MarkSent(kNy);
+        } else if (!sentSet.has(kNy) && allowToastFallback && typeof showToast === 'function') {
           ecp171MarkSent(kNy);
           const rHour = String(Math.floor(nyRemindMins / 60)).padStart(2, '0');
           const rMin = String(nyRemindMins % 60).padStart(2, '0');
-          const title = `Nowy rok ${yyyy} — wygeneruj arkusz`;
-          const text = `Pierwszy dzień roboczy nowego roku (${dateStr}). Przypomnienie o ${rHour}:${rMin} (1 godz. przed startem pracy) o wygenerowaniu arkusza na ${yyyy}.`;
-          let shownNative = false;
-          if (window.AndroidFileHelper && typeof window.AndroidFileHelper.showWorkReminderNotification === 'function') {
-            const res = await window.AndroidFileHelper.showWorkReminderNotification({
-              title,
-              text,
-              dateStr,
-              notifId: 1703
-            });
-            shownNative = Boolean(res && res.shown);
-          }
-          if (!shownNative && allowToastFallback && typeof showToast === 'function') {
-            showToast(`${title}: ${text}`);
-          }
+          showToast(`Nowy rok ${yyyy} — wygeneruj arkusz: Pierwszy dzień roboczy nowego roku (${dateStr}). Przypomnienie o ${rHour}:${rMin}.`);
         }
       }
     }
