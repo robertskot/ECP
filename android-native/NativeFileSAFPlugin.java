@@ -913,24 +913,49 @@ public class NativeFileSAFPlugin extends Plugin {
                 long triggerAt = Math.min(nextTarget, fallbackTarget);
 
                 boolean scheduledExact = false;
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    if (am.canScheduleExactAlarms()) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                    try {
+                        Intent showIntent = new Intent(ctx, MainActivity.class);
+                        showIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        int showFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                            showFlags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+                        }
+                        android.app.PendingIntent showPi = android.app.PendingIntent.getActivity(ctx, 1771, showIntent, showFlags);
+                        android.app.AlarmManager.AlarmClockInfo info =
+                            new android.app.AlarmManager.AlarmClockInfo(triggerAt, showPi);
+                        am.setAlarmClock(info, pi);
+                        scheduledExact = true;
+                    } catch (Throwable ignoredClock) {}
+                }
+                if (!scheduledExact) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        if (am.canScheduleExactAlarms()) {
+                            am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                            scheduledExact = true;
+                        }
+                    } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
                         am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
                         scheduledExact = true;
                     }
-                } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                    am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
-                    scheduledExact = true;
-                }
-
-                if (!scheduledExact && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    if (!scheduledExact && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                        am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    }
                 }
                 am.setInexactRepeating(android.app.AlarmManager.RTC_WAKEUP, now + 60_000L, 15L * 60L * 1000L, pi);
             } catch (Throwable ignored) {}
         }
 
         public static void runReminderCheck(Context context) {
+            android.os.PowerManager.WakeLock wl = null;
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    wl = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ecp:reminder_check");
+                    wl.acquire(15_000L);
+                }
+            } catch (Throwable ignoredWl) {}
+            try {
             if (context == null) return;
             try {
                 android.content.SharedPreferences prefs = context.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
@@ -1030,6 +1055,17 @@ public class NativeFileSAFPlugin extends Plugin {
 
                 scheduleAlarm(context, true);
             } catch (Throwable ignored) {}
+            } finally {
+                try {
+                    if (wl != null && wl.isHeld()) wl.release();
+                } catch (Throwable ignoredRelease) {}
+                try {
+                    android.content.SharedPreferences prefs = context.getSharedPreferences(ECP_REMINDER_PREFS, Context.MODE_PRIVATE);
+                    if (prefs.getBoolean("enabled", true)) {
+                        scheduleAlarm(context, true);
+                    }
+                } catch (Throwable ignoredResched) {}
+            }
         }
 
         @Override
