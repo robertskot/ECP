@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.8.0" />
+  <meta name="app-version" content="1.8.1" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -284,7 +284,7 @@
       object-fit: contain;
     }
   
-    /* ADDED FOR v1.8.0: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
+    /* ADDED FOR v1.8.1: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
     #subTabsBar {
       position: sticky;
       top: var(--ecp-header-h, 106px);
@@ -299,7 +299,7 @@
       line-height: 1.25rem !important;
     }
 
-    /* ADDED FOR v1.8.0: +20% FONT SIZE IN "DNI (KARTY)" WITHOUT ALTERING BOX/TABLE DIMENSIONS */
+    /* ADDED FOR v1.8.1: +20% FONT SIZE IN "DNI (KARTY)" WITHOUT ALTERING BOX/TABLE DIMENSIONS */
     #cardsSubView span,
     #cardsSubView label,
     #cardsSubView button,
@@ -314,7 +314,7 @@
       font-size: 12px;
     }
 
-    /* ADDED FOR v1.8.0: BOTTOM BAR BUTTON HEIGHT -40% (40px), LABELS & ICONS 24px, BOLD, "DZIŚ" 3x WIDER */
+    /* ADDED FOR v1.8.1: BOTTOM BAR BUTTON HEIGHT -40% (40px), LABELS & ICONS 24px, BOLD, "DZIŚ" 3x WIDER */
     nav .ecp172-nav-btn,
     button.ecp172-nav-btn {
       font-weight: 900 !important;
@@ -336,7 +336,7 @@
       min-width: 0;
     }
 
-    /* ADDED FOR v1.8.0: +20% FONT SIZE IN ENTIRE "MENU" (#moreModal) */
+    /* ADDED FOR v1.8.1: +20% FONT SIZE IN ENTIRE "MENU" (#moreModal) */
     #moreModal h3,
     #moreModal h4,
     #moreModal div,
@@ -355,7 +355,7 @@
     #moreModal .text-sm { font-size: 16.8px !important; }
     #moreModal .text-base { font-size: 19.2px !important; }
 
-    /* ADDED FOR v1.8.0: BLINKING SAVE ICON ON FIRST RUN & AFTER NEW REPORT */
+    /* ADDED FOR v1.8.1: BLINKING SAVE ICON ON FIRST RUN & AFTER NEW REPORT */
     @keyframes ecpSaveBlink {
       0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
       50% { opacity: 0.35; transform: scale(1.06); box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
@@ -367,7 +367,7 @@
       border-color: #991B1B !important;
     }
 
-    /* ADDED FOR v1.8.0-v5: LIGHT PINK SAVE BUTTON IN LIGHT MODE + STICKY BOTTOM BAR IN #moreModal */
+    /* ADDED FOR v1.8.1-v5: LIGHT PINK SAVE BUTTON IN LIGHT MODE + STICKY BOTTOM BAR IN #moreModal */
     #saveBtn:not(.ecp-save-blink) {
       background-color: #FEE2E2 !important;
       color: #991B1B !important;
@@ -400,7 +400,7 @@
       color: #FFFFFF !important;
     }
 
-    /* ADDED FOR v1.8.0-v6: FIXED/PINNED FOOTER IN #moreModal ABOVE BOTTOM NAV BAR */
+    /* ADDED FOR v1.8.1-v6: FIXED/PINNED FOOTER IN #moreModal ABOVE BOTTOM NAV BAR */
     #moreModal {
       padding-bottom: 68px !important;
     }
@@ -429,7 +429,7 @@
       border-top-color: #334155 !important;
     }
 
-    /* ADDED FOR v1.8.0: LOCK BACKGROUND SCROLL WHEN #moreModal IS OPEN */
+    /* ADDED FOR v1.8.1: LOCK BACKGROUND SCROLL WHEN #moreModal IS OPEN */
     html.ecp-more-open,
     body.ecp-more-open {
       overflow: hidden !important;
@@ -586,7 +586,7 @@
         </div>
       </div>
 
-      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.8.0) -->
+      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.8.1) -->
       <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
         <button type="button" onclick="ecp163OpenAnnualMailChoice()" class="w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
           📧 Wyślij raport roczny e-mailem
@@ -677,7 +677,7 @@
           </div>
         </div>
 
-        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.8.0) -->
+        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.8.1) -->
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -773,7 +773,7 @@
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
 
-      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.8.0) -->
+      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.8.1) -->
       <div id="workRemindersSettingsCard" class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -826,7 +826,7 @@
       
 </div>
 
-      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.8.0 MAIL EXTENSION) -->
+      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.8.1 MAIL EXTENSION) -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
           <label for="moreMailRecipientInput" class="block text-xs font-bold text-[#041E49]">✉️ Adres e-mail do wysyłki raportów</label>
@@ -975,7 +975,7 @@
       <div class="ecp-more-sticky-footer space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="text-[11px] text-[#444746]">
-            Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.8.0</strong>
+            Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.8.1</strong>
           </div>
           <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
             🔄 Sprawdź aktualizacje
@@ -997,7 +997,7 @@
   <div id="helpModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" onclick="if(event.target===this)closeHelpModal()">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto text-[#1F1F1F]">
       <div class="flex items-center justify-between gap-2">
-        <h3 class="text-base font-bold text-[#041E49]">Pomoc i przewodnik ECP (v1.8.0)</h3>
+        <h3 class="text-base font-bold text-[#041E49]">Pomoc i przewodnik ECP (v1.8.1)</h3>
         <button onclick="closeHelpModal()" class="w-8 h-8 rounded-full bg-[#F1F5F9] text-[#041E49] text-sm font-bold flex items-center justify-center">✕</button>
       </div>
 
@@ -1043,7 +1043,7 @@
   </div>
 
   
-  <!-- SAVE REQUIRED POPUP NOTICE (v1.8.0-v7) -->
+  <!-- SAVE REQUIRED POPUP NOTICE (v1.8.1-v7) -->
   <div id="ecpSaveRequiredModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this)ecpCloseSaveRequiredNotice()">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl border border-red-200 text-[#1F1F1F]">
       <div class="flex items-center gap-2">
@@ -1059,6 +1059,103 @@
         </button>
         <button type="button" onclick="ecpCloseSaveRequiredNotice()" class="py-2.5 px-3 rounded-xl bg-[#F1F5F9] text-[#041E49] text-xs font-bold">
           Później
+        </button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- MANDATORY INITIAL SETUP MODAL (v1.8.1) -->
+  <div id="ecp181SetupModal" class="hidden fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl border border-[#DCE3F0] max-h-[92vh] overflow-y-auto text-[#1F1F1F]">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">⚙️</span>
+        <h3 class="text-base font-bold text-[#041E49]">Konfiguracja początkowa ECP</h3>
+      </div>
+      <p class="text-xs leading-relaxed text-[#444746]">
+        Przed rozpoczęciem wpisywania godzin wybierz charakter pracy oraz ustawienia początkowe. Zostanie utworzony nowy arkusz dopasowany do wybranego trybu (bez kolizji ze starymi plikami).
+      </p>
+
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block font-bold text-[#041E49] mb-1">Tryb pracy</label>
+          <select id="ecp181ShiftMode" onchange="ecp181OnModeChange()" class="w-full px-3 py-2 rounded-xl border border-[#C7D2FE] bg-[#F8FAFC] text-[#1F1F1F] font-semibold">
+            <option value="none">Bez zmian (jednozmianowa, np. 08:00–16:00)</option>
+            <option value="2shift">2 zmiany (cotygodniowa rotacja)</option>
+            <option value="3shift">3 zmiany (cotygodniowa rotacja, w tym nocna)</option>
+          </select>
+        </div>
+
+        <div id="ecp181ShiftHoursBox" class="hidden space-y-2 p-3 rounded-2xl bg-[#F1F5F9] border border-[#DCE3F0]">
+          <div class="font-bold text-[#041E49]">Godziny zmian i rotacja tygodniowa</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-[#444746]">I zmiana (start–koniec)</label>
+              <div class="flex gap-1">
+                <input id="ecp181S1Start" type="time" value="06:00" class="w-full px-1.5 py-1 rounded-lg border border-[#CBD5E1] bg-white" />
+                <input id="ecp181S1End" type="time" value="14:00" class="w-full px-1.5 py-1 rounded-lg border border-[#CBD5E1] bg-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#444746]">II zmiana (start–koniec)</label>
+              <div class="flex gap-1">
+                <input id="ecp181S2Start" type="time" value="14:00" class="w-full px-1.5 py-1 rounded-lg border border-[#CBD5E1] bg-white" />
+                <input id="ecp181S2End" type="time" value="22:00" class="w-full px-1.5 py-1 rounded-lg border border-[#CBD5E1] bg-white" />
+              </div>
+            </div>
+          </div>
+          <div id="ecp181S3Row" class="hidden">
+            <label class="block text-[11px] text-[#444746]">III zmiana / nocna (start–koniec)</label>
+            <div class="flex gap-1 w-1/2 pr-1">
+              <input id="ecp181S3Start" type="time" value="22:00" class="w-full px-1.5 py-1 rounded-lg border border-[#CBD5E1] bg-white" />
+              <input id="ecp181S3End" type="time" value="06:00" class="w-full px-1.5 py-1 rounded-lg border border-[#CBD5E1] bg-white" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="block text-[11px] text-[#444746]">Zmiana w tym tygodniu</label>
+              <select id="ecp181StartShift" class="w-full px-2 py-1.5 rounded-lg border border-[#CBD5E1] bg-white">
+                <option value="1">I zmiana</option>
+                <option value="2">II zmiana</option>
+                <option value="3">III zmiana (nocna)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#444746]">Kierunek rotacji co tydzień</label>
+              <select id="ecp181RotationDir" class="w-full px-2 py-1.5 rounded-lg border border-[#CBD5E1] bg-white">
+                <option value="forward">Do przodu (I → II → III)</option>
+                <option value="backward">Do tyłu (III → II → I)</option>
+              </select>
+            </div>
+          </div>
+          <p class="text-[10px] text-[#475569] leading-snug">
+            W trybie zmianowym sztywne kotwice zaokrągleń 08:00/16:00 są automatycznie wyłączane, a przypomnienia dostosowane do aktywnej zmiany danego tygodnia.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-[#041E49] mb-1">Rok arkusza</label>
+            <input id="ecp181Year" type="number" min="2020" max="2040" value="2026" class="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC]" />
+          </div>
+          <div>
+            <label class="block font-bold text-[#041E49] mb-1">Pula urlopu (dni)</label>
+            <select id="ecp181Quota" class="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC]">
+              <option value="20">20 dni</option>
+              <option value="26" selected>26 dni</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-[#041E49] mb-1">Imię i nazwisko (opcjonalnie)</label>
+          <input id="ecp181EmpName" type="text" placeholder="np. Jan Kowalski" class="w-full px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC]" />
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button type="button" onclick="ecp181ConfirmInitialSetup()" class="w-full py-3 px-4 rounded-xl bg-[#0B57D0] text-white text-xs font-bold active:scale-95 transition">
+          ✅ Zatwierdź i utwórz nowy arkusz
         </button>
       </div>
     </div>
@@ -5369,12 +5466,12 @@
       try { ecpUpdateSaveBlink(); } catch (e) {}
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.8.0) ---
-    const APP_VERSION = '1.8.0';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.8.1) ---
+    const APP_VERSION = '1.8.1';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/latest';
-    const TARGET_RELEASE_VERSION = '1.8.0';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.8.0.apk';
+    const TARGET_RELEASE_VERSION = '1.8.1';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.8.1.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5724,7 +5821,7 @@
       setTimeout(hideSplash, 2500);
     })();
   
-    // --- ADDED FOR v1.8.0: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
+    // --- ADDED FOR v1.8.1: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
     const ECP_163_MAIL_TO_KEY = 'ecp_163_mail_recipient';
     const ECP_163_CLOSED_MONTHS_KEY = 'ecp_163_closed_months';
     let ecp163PendingMail = null;
@@ -6018,7 +6115,7 @@
       setTimeout(ecp163RefreshStatusBadge, 120);
     });
 
-    // --- ADDED FOR v1.8.0: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
+    // --- ADDED FOR v1.8.1: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
     (async function ecp166PostUpdateRefresh() {
       const VER_KEY = 'ecp_last_launched_app_version';
       try {
@@ -6073,7 +6170,7 @@
       } catch (e) {}
     })();
 
-    // --- ADDED FOR v1.8.0: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
+    // --- ADDED FOR v1.8.1: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
     (async function ecp169AutoCheckAndRefreshCacheOnOpen() {
       const SESSION_CHECK_KEY = 'ecp_169_checked_on_open';
       const RELOADED_VER_KEY = 'ecp_169_auto_reloaded_ver';
@@ -6176,7 +6273,7 @@
     window.addEventListener('resize', ecp170SyncHeaderOffset);
     document.addEventListener('DOMContentLoaded', () => setTimeout(ecp170SyncHeaderOffset, 80));
 
-    // --- ADDED FOR v1.8.0: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
+    // --- ADDED FOR v1.8.1: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
     const ECP_171_REMINDER_CFG_KEY = 'ecp_171_reminders_cfg_v1';
     const ECP_171_SENT_LOG_KEY = 'ecp_171_reminders_sent_v1';
 
@@ -6354,7 +6451,7 @@
     }
 
 
-    // --- ADDED FOR v1.8.0: PRE-SEND WIDGET/NATIVE NOTIFICATION DEDUP GUARD ---
+    // --- ADDED FOR v1.8.1: PRE-SEND WIDGET/NATIVE NOTIFICATION DEDUP GUARD ---
     function ecp179ReadWidgetDayTimes(dateStr) {
       let hasIn = false;
       let hasOut = false;
@@ -6391,7 +6488,7 @@
     }
 
     async function ecp171EvaluateNow(allowToastFallback = false) {
-      // Wariant A (v1.8.0): Powiadomienia o braku wejścia/wyjścia i nowym roku wysyła
+      // Wariant A (v1.8.1): Powiadomienia o braku wejścia/wyjścia i nowym roku wysyła
       // wyłącznie natywny mechanizm / usługa w tle (niezależnie od widżetu i stanu otwarcia aplikacji).
       // W aplikacji synchronizujemy jedynie rejestr wysłanych kluczy, aby uniknąć duplikatów.
       const cfg = ecp171GetReminderCfg();
@@ -6508,7 +6605,7 @@
       window.addEventListener('load', applyNavScale);
     })();
 
-    // --- ADDED FOR v1.8.0: SAVE REQUIRED BLINK CONTROLLER ---
+    // --- ADDED FOR v1.8.1: SAVE REQUIRED BLINK CONTROLLER ---
     (function() {
       const FIRST_RUN_KEY = 'ecp_v177_first_run_save_pending';
       const REPORT_KEY = 'ecp_v177_report_save_pending';
@@ -6685,7 +6782,7 @@
     })();
 
   
-    // --- ADDED FOR v1.8.0: LOCK MAIN WINDOW SCROLL WHILE #moreModal IS OPEN ---
+    // --- ADDED FOR v1.8.1: LOCK MAIN WINDOW SCROLL WHILE #moreModal IS OPEN ---
     (function() {
       let savedScrollY = 0;
       let isLocked = false;
@@ -6742,9 +6839,182 @@
       });
     })();
 
+  
+    // --- ADDED FOR v1.8.1: SHIFT WORK SUPPORT (none / 2shift / 3shift) & MANDATORY FIRST-RUN SETUP ---
+    const ECP_181_SETUP_DONE_KEY = 'ecp_v181_initial_setup_done';
+    const ECP_181_SHIFT_CFG_KEY = 'ecp_v181_shift_config';
+
+    function ecp181GetIsoWeek(dateObj) {
+      const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function ecp181GetShiftConfig() {
+      try {
+        const raw = localStorage.getItem(ECP_181_SHIFT_CFG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        mode: 'none',
+        shifts: {
+          1: { start: '06:00', end: '14:00' },
+          2: { start: '14:00', end: '22:00' },
+          3: { start: '22:00', end: '06:00' }
+        },
+        anchorIsoWeek: ecp181GetIsoWeek(new Date()),
+        anchorShift: 1,
+        rotationDir: 'forward'
+      };
+    }
+
+    function ecp181SaveShiftConfig(cfg) {
+      try {
+        localStorage.setItem(ECP_181_SHIFT_CFG_KEY, JSON.stringify(cfg));
+      } catch (e) {}
+    }
+
+    function ecp181GetShiftForDate(dateStr) {
+      const cfg = ecp181GetShiftConfig();
+      if (!cfg || cfg.mode === 'none') return null;
+      const count = cfg.mode === '3shift' ? 3 : 2;
+      const parts = String(dateStr || '').split('-').map(Number);
+      const d = (parts.length === 3 && !isNaN(parts[0])) ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date();
+      const wk = ecp181GetIsoWeek(d);
+      const diff = wk - (cfg.anchorIsoWeek || wk);
+      const step = cfg.rotationDir === 'backward' ? -1 : 1;
+      const base = Math.min(count, Math.max(1, Number(cfg.anchorShift || 1))) - 1;
+      const idx = (((base + diff * step) % count) + count) % count;
+      const shiftNum = idx + 1;
+      const slot = (cfg.shifts && cfg.shifts[shiftNum]) || { start: '06:00', end: '14:00' };
+      return { shiftNum, label: `${shiftNum}. zmiana`, start: slot.start, end: slot.end, isNight: shiftNum === 3 };
+    }
+
+    function ecp181OnModeChange() {
+      const modeEl = document.getElementById('ecp181ShiftMode');
+      const box = document.getElementById('ecp181ShiftHoursBox');
+      const s3 = document.getElementById('ecp181S3Row');
+      const startSel = document.getElementById('ecp181StartShift');
+      if (!modeEl || !box) return;
+      const m = modeEl.value;
+      if (m === 'none') {
+        box.classList.add('hidden');
+      } else {
+        box.classList.remove('hidden');
+        if (s3) s3.classList.toggle('hidden', m !== '3shift');
+        if (startSel) {
+          const opt3 = startSel.querySelector('option[value="3"]');
+          if (opt3) opt3.disabled = (m !== '3shift');
+          if (m !== '3shift' && startSel.value === '3') startSel.value = '1';
+        }
+      }
+    }
+
+    function ecp181ConfirmInitialSetup() {
+      const mode = (document.getElementById('ecp181ShiftMode') || {}).value || 'none';
+      const yr = parseInt((document.getElementById('ecp181Year') || {}).value, 10) || new Date().getFullYear();
+      const quota = (document.getElementById('ecp181Quota') || {}).value || '26';
+      const empName = String((document.getElementById('ecp181EmpName') || {}).value || '').trim();
+
+      const cfg = {
+        mode,
+        shifts: {
+          1: {
+            start: (document.getElementById('ecp181S1Start') || {}).value || '06:00',
+            end: (document.getElementById('ecp181S1End') || {}).value || '14:00'
+          },
+          2: {
+            start: (document.getElementById('ecp181S2Start') || {}).value || '14:00',
+            end: (document.getElementById('ecp181S2End') || {}).value || '22:00'
+          },
+          3: {
+            start: (document.getElementById('ecp181S3Start') || {}).value || '22:00',
+            end: (document.getElementById('ecp181S3End') || {}).value || '06:00'
+          }
+        },
+        anchorIsoWeek: ecp181GetIsoWeek(new Date()),
+        anchorShift: parseInt((document.getElementById('ecp181StartShift') || {}).value, 10) || 1,
+        rotationDir: (document.getElementById('ecp181RotationDir') || {}).value || 'forward'
+      };
+      ecp181SaveShiftConfig(cfg);
+
+      // Apply employee name & vacation quota
+      try {
+        if (empName) {
+          localStorage.setItem('ecp_employee_name', empName);
+          const empInp = document.getElementById('employeeNameInput');
+          if (empInp) empInp.value = empName;
+        }
+        localStorage.setItem('ecp_vacation_quota', String(quota));
+        const qSel = document.getElementById('vacationQuotaSelect');
+        if (qSel) qSel.value = String(quota);
+      } catch (e) {}
+
+      // Auto-adjust rounding/settings when shift work is enabled
+      if (mode !== 'none') {
+        try {
+          if (typeof appState !== 'undefined') {
+            appState.roundingMode = 'off';
+            appState.shiftMode = mode;
+            appState.fileName = `EwidencjaCzasuPracy_zmianowa_${yr}.xlsx`;
+          }
+        } catch (e) {}
+      } else {
+        try {
+          if (typeof appState !== 'undefined') {
+            appState.shiftMode = 'none';
+            appState.fileName = `EwidencjaCzasuPracy_${yr}.xlsx`;
+          }
+        } catch (e) {}
+      }
+
+      // Generate a fresh workbook for the selected year without colliding with legacy files
+      try {
+        if (typeof buildEmptyYearData === 'function' && typeof appState !== 'undefined') {
+          appState.year = yr;
+          appState.months = buildEmptyYearData(yr);
+          appState.dirty = true;
+          if (typeof saveStateToLocalStorage === 'function') saveStateToLocalStorage();
+          if (typeof renderAll === 'function') renderAll();
+        }
+      } catch (e) {}
+
+      localStorage.setItem(ECP_181_SETUP_DONE_KEY, '1');
+      const modal = document.getElementById('ecp181SetupModal');
+      if (modal) modal.classList.add('hidden');
+
+      if (typeof window.ecpRequestSaveBlink === 'function') {
+        window.ecpRequestSaveBlink('setup');
+      }
+      if (typeof window.ecp171SyncBackgroundSchedule === 'function') {
+        ecp171SyncBackgroundSchedule();
+      }
+      if (typeof showToast === 'function') {
+        showToast(mode === 'none'
+          ? `Utworzono nowy arkusz ${yr}. Zapisz plik przyciskiem Zapisz.`
+          : `Utworzono arkusz zmianowy ${yr} (${mode === '3shift' ? '3 zmiany' : '2 zmiany'}). Zapisz plik przyciskiem Zapisz.`);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const yrInp = document.getElementById('ecp181Year');
+      if (yrInp) yrInp.value = String(new Date().getFullYear());
+      const alreadyDone =
+        localStorage.getItem(ECP_181_SETUP_DONE_KEY) ||
+        localStorage.getItem('ecp_state_v1') ||
+        localStorage.getItem('ecpAppState') ||
+        localStorage.getItem('ecp_v177_initialized');
+      if (!alreadyDone) {
+        const modal = document.getElementById('ecp181SetupModal');
+        if (modal) modal.classList.remove('hidden');
+      }
+    });
+
   </script>
 
-  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.8.0) -->
+  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.8.1) -->
   <div id="ecp163MailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecp163CloseMailModal()">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl border border-[#DCE3F0]">
       <div class="text-sm font-bold text-[#041E49]">Wybierz format załącznika</div>
