@@ -1066,7 +1066,7 @@
 
   
   <!-- MANDATORY INITIAL SETUP MODAL (v1.8.1) -->
-  <div id="ecp181SetupModal" class="hidden fixed inset-0 z-[100] bg-black/70 flex items-center justify-center p-4">
+  <div id="ecp181SetupModal" class="hidden fixed inset-0 z-[99999] bg-black/70 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl border border-[#DCE3F0] max-h-[92vh] overflow-y-auto text-[#1F1F1F]">
       <div class="flex items-center gap-2">
         <span class="text-xl">⚙️</span>
@@ -6688,7 +6688,9 @@
           localStorage.setItem('ecp_v177_initialized', '1');
           localStorage.setItem(FIRST_RUN_KEY, '1');
           setTimeout(function() {
-            if (typeof window.ecpShowSaveRequiredNotice === 'function') {
+            const setupModal = document.getElementById('ecp181SetupModal');
+            const setupOpen = setupModal && !setupModal.classList.contains('hidden');
+            if (!setupOpen && typeof window.ecpShowSaveRequiredNotice === 'function') {
               window.ecpShowSaveRequiredNotice(
                 'Pierwsze uruchomienie aplikacji ECP. Zapisz arkusz przyciskiem Zapisz, aby zapewnić poprawne działanie aplikacji oraz automatyczne nadpisywanie pliku w przyszłości.'
               );
@@ -6998,18 +7000,25 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    function ecp181OpenSetupIfNeeded() {
       const yrInp = document.getElementById('ecp181Year');
-      if (yrInp) yrInp.value = String(new Date().getFullYear());
-      const alreadyDone =
-        localStorage.getItem(ECP_181_SETUP_DONE_KEY) ||
+      if (yrInp && !yrInp.value) yrInp.value = String(new Date().getFullYear());
+      const setupDone = localStorage.getItem(ECP_181_SETUP_DONE_KEY);
+      const hasSavedData =
         localStorage.getItem('ecp_state_v1') ||
         localStorage.getItem('ecpAppState') ||
-        localStorage.getItem('ecp_v177_initialized');
-      if (!alreadyDone) {
+        localStorage.getItem('ecp_theme_mode');
+      if (!setupDone && !hasSavedData) {
         const modal = document.getElementById('ecp181SetupModal');
-        if (modal) modal.classList.remove('hidden');
+        if (modal) {
+          modal.classList.remove('hidden');
+          ecp181OnModeChange();
+        }
       }
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      ecp181OpenSetupIfNeeded();
+      setTimeout(ecp181OpenSetupIfNeeded, 700);
     });
 
   </script>
