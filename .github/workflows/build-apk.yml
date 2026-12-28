@@ -189,7 +189,14 @@ jobs:
                   manifest.write_text(t, encoding="utf-8")
           EOF
       - name: Synchronizuj Capacitor
-        run: npx cap sync android
+        run: 
+          for f in jednozmianowa.html dwuzmianowa.html trzyzmianowa.html; do
+            if [ -f "$f" ]; then
+              cp -f "$f" "www/$f"
+              [ -d "android/app/src/main/assets/public" ] && cp -f "$f" "android/app/src/main/assets/public/$f" || true
+            fi
+          done
+        npx cap sync android
 
       - name: Podmien ikony startowe Android (mipmap) na ECP
         run: python3 update_icons.py
