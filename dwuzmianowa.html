@@ -464,6 +464,56 @@
       pointer-events: none !important;
       filter: grayscale(0.4);
     }
+
+    /* ADDED FOR v1.8.1 (2-SHIFT v2): HIDE LEGACY WYKAZ & STYLE SHIFT BADGES */
+    #after16ReportCard,
+    #wykazCard,
+    .ecp-2shift-hidden-wykaz {
+      display: none !important;
+    }
+    .ecp-2shift-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      margin-left: 6px;
+    }
+    .ecp-2shift-pill-1 {
+      background: #DBEAFE;
+      color: #1E40AF;
+      border: 1px solid #BFDBFE;
+    }
+    .ecp-2shift-pill-2 {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
+    }
+    .ecp-2shift-summary-card {
+      background: #FFFFFF;
+      border: 1px solid #DCE3F0;
+      border-radius: 18px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    body.dark-theme .ecp-2shift-summary-card {
+      background: #1E293B;
+      border-color: #334155;
+      color: #F1F5F9;
+    }
+    .ecp-2shift-week-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed #E2E8F0;
+      font-size: 12px;
+    }
+    .ecp-2shift-week-row:last-child { border-bottom: none; }
 </style>
 </head>
 <body class="pb-24">
@@ -619,7 +669,7 @@
       <!-- Sub-navigation pills (sticky right below month tabs) -->
       <div id="subTabsBar" class="bg-white p-1 rounded-2xl border border-[#DCE3F0] grid grid-cols-3 gap-1 shadow-2xs">
         <button data-subview="summary" onclick="switchSubView('summary')" class="subtab-btn py-2 px-2 rounded-xl transition text-center subtab-inactive">
-          📊 Podsum. i Wykaz
+          📊 Podsum. i Zmiany
         </button>
         <button data-subview="cards" onclick="switchSubView('cards')" class="subtab-btn py-2 px-2 rounded-xl transition text-center subtab-active">
           📱 Dni (Karty)
@@ -684,8 +734,8 @@
                   <th>Dzień</th>
                   <th id="thReportIn">Wejście (zaokr. 5m)</th>
                   <th id="thReportOut">Wyjście (zaokr. 5m)</th>
-                  <th id="thReportBeforeStart" class="text-right">Przed 08:00</th>
-                  <th id="thReportAfterEnd" class="text-right">Po 16:00</th>
+                  <th id="thReportBeforeStart" class="text-right">Przed zmianą</th>
+                  <th id="thReportAfterEnd" class="text-right">Po zmianie</th>
                   <th class="text-right">Razem</th>
                   <th>Wyjście w czasie pracy</th>
                   <th class="text-right">Czas wyj.</th>
@@ -736,7 +786,7 @@
                 <th class="text-right">Czas pracy</th>
                 <th class="text-right">Do odrobienia</th>
                 <th class="text-right">Week./Nadg.</th>
-                <th id="thTableAfterEnd" class="text-right">Po 16:00</th>
+                <th id="thTableAfterEnd" class="text-right">Po zmianie</th>
                 <th>Wyjście w czasie pracy</th>
                 <th>Uwagi</th>
               </tr>
@@ -7261,6 +7311,122 @@
         XLSX.writeFile._ecp2ShiftHooked = true;
       }
     })();
+
+  
+    // --- ADDED FOR v1.8.1 (2-SHIFT v2): SHIFT BADGES, WEEKLY SUMMARY & REMOVE WYKAZ ---
+    function ecp2ShiftHideLegacyWykaz() {
+      const headings = document.querySelectorAll('h3, h4, .text-sm.font-bold');
+      headings.forEach((h) => {
+        const txt = (h.textContent || '').toLowerCase();
+        if (txt.includes('wykaz dni z pracą przed 8') || txt.includes('przed 8 / po 16')) {
+          const card = h.closest('.bg-white, .rounded-2xl, .rounded-3xl, section, div.p-4, div.p-3');
+          if (card) card.classList.add('ecp-2shift-hidden-wykaz');
+        }
+      });
+    }
+
+    function ecp2ShiftFormatPill(dateStr, compact) {
+      if (typeof ecp181GetShiftForDate !== 'function') return '';
+      const info = ecp181GetShiftForDate(dateStr);
+      if (!info) return '';
+      const cls = info.shiftNum === 2 ? 'ecp-2shift-pill-2' : 'ecp-2shift-pill-1';
+      const label = compact ? `${info.shiftNum} zm.` : `${info.shiftNum} zmiana (${info.start}–${info.end})`;
+      return `<span class="ecp-2shift-pill ${cls}" data-ecp-shift="${info.shiftNum}">${label}</span>`;
+    }
+
+    function ecp2ShiftRenderWeeklySummary() {
+      const sumView = document.getElementById('summarySubView');
+      if (!sumView || typeof appState === 'undefined' || !appState.months) return;
+      const mName = appState.activeTab;
+      const rows = appState.months[mName] || [];
+      if (!rows.length) return;
+
+      let card = document.getElementById('ecp2ShiftWeeklyCard');
+      if (!card) {
+        card = document.createElement('div');
+        card.id = 'ecp2ShiftWeeklyCard';
+        card.className = 'ecp-2shift-summary-card';
+        sumView.insertBefore(card, sumView.firstChild);
+      }
+
+      const weeksMap = new Map();
+      rows.forEach((r) => {
+        if (!r || !r.dateStr || r.dayType !== 'Roboczy') return;
+        const parts = r.dateStr.split('-').map(Number);
+        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+        const wk = (typeof ecp181GetIsoWeek === 'function') ? ecp181GetIsoWeek(d) : 0;
+        if (!weeksMap.has(wk)) {
+          weeksMap.set(wk, { wk, first: r.dateStr, last: r.dateStr, shift: ecp181GetShiftForDate(r.dateStr) });
+        } else {
+          weeksMap.get(wk).last = r.dateStr;
+        }
+      });
+
+      const items = Array.from(weeksMap.values()).map((w) => {
+        const s = w.shift;
+        const cls = s && s.shiftNum === 2 ? 'ecp-2shift-pill-2' : 'ecp-2shift-pill-1';
+        const pill = s ? `<span class="ecp-2shift-pill ${cls}">${s.shiftNum} zmiana • ${s.start}–${s.end}</span>` : '';
+        return `<div class="ecp-2shift-week-row"><span><strong>Tydz. ${w.wk}</strong> (${w.first.slice(8)}.${w.first.slice(5,7)} – ${w.last.slice(8)}.${w.last.slice(5,7)})</span>${pill}</div>`;
+      }).join('');
+
+      card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <span style="font-size:13px;font-weight:700;color:#041E49;">🔄 Harmonogram zmian — ${mName}</span>
+        <button type="button" onclick="if(typeof ecp181ReopenSetupModal==='function')ecp181ReopenSetupModal();" style="font-size:11px;font-weight:700;color:#0B57D0;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:3px 8px;">Ustaw</button>
+      </div>${items}`;
+    }
+
+    function ecp2ShiftDecorateDayCardsAndTable() {
+      // Day cards
+      const cardsView = document.getElementById('cardsSubView');
+      if (cardsView) {
+        cardsView.querySelectorAll('[data-date], [data-datestr]').forEach((el) => {
+          if (el.querySelector('.ecp-2shift-pill')) return;
+          const ds = el.getAttribute('data-date') || el.getAttribute('data-datestr');
+          if (!ds || !/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
+          const pillHtml = ecp2ShiftFormatPill(ds, false);
+          if (pillHtml) {
+            const target = el.querySelector('h4, .font-bold, .text-sm') || el;
+            target.insertAdjacentHTML('beforeend', pillHtml);
+          }
+        });
+      }
+
+      // Full table rows
+      const tbody = document.getElementById('excelTableBody') || document.querySelector('#tableSubView tbody');
+      if (tbody) {
+        tbody.querySelectorAll('tr').forEach((tr) => {
+          if (tr.querySelector('.ecp-2shift-pill')) return;
+          const firstTd = tr.querySelector('td');
+          if (!firstTd) return;
+          const m = (firstTd.textContent || '').match(/(\d{4}-\d{2}-\d{2})/);
+          if (!m) return;
+          const ds = m[1];
+          const pillHtml = ecp2ShiftFormatPill(ds, true);
+          if (pillHtml) firstTd.insertAdjacentHTML('beforeend', pillHtml);
+        });
+      }
+    }
+
+    function ecp2ShiftApplyAllEnhancements() {
+      ecp2ShiftHideLegacyWykaz();
+      ecp2ShiftRenderWeeklySummary();
+      ecp2ShiftDecorateDayCardsAndTable();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      setTimeout(ecp2ShiftApplyAllEnhancements, 250);
+      setTimeout(ecp2ShiftApplyAllEnhancements, 900);
+      const origRenderAll = window.renderAll;
+      if (typeof origRenderAll === 'function' && !origRenderAll._ecp2ShiftWrapped) {
+        const wrapped = function() {
+          const res = origRenderAll.apply(this, arguments);
+          setTimeout(ecp2ShiftApplyAllEnhancements, 20);
+          return res;
+        };
+        wrapped._ecp2ShiftWrapped = true;
+        window.renderAll = wrapped;
+      }
+    });
 
   </script>
 
