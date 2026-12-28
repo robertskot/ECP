@@ -7177,7 +7177,13 @@
           if (menuBody && !document.getElementById('ecpSwitchModeBtn')) {
             var wrap = document.createElement('div');
             wrap.className = 'pt-1';
-            wrap.innerHTML = '<button id="ecpSwitchModeBtn" type="button" onclick="window.location.href=\'index.html?choose=1\'" class="w-full py-2.5 px-3 rounded-2xl bg-[#F8FAFC] text-[#041E49] border border-[#CBD5E1] text-xs font-bold active:scale-95 transition">🔀 Zmień rodzaj pracy (1 / 2 / 3 zmiany)</button>';
+            var btn = document.createElement('button');
+            btn.id = 'ecpSwitchModeBtn';
+            btn.type = 'button';
+            btn.className = 'w-full py-2.5 px-3 rounded-2xl bg-[#F8FAFC] text-[#041E49] border border-[#CBD5E1] text-xs font-bold active:scale-95 transition';
+            btn.textContent = '🔀 Zmień rodzaj pracy (1 / 2 / 3 zmiany)';
+            btn.addEventListener('click', function() { window.location.href = 'index.html?choose=1'; });
+            wrap.appendChild(btn);
             menuBody.appendChild(wrap);
           }
         } catch (e) {}
