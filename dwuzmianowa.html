@@ -7190,6 +7190,78 @@
       });
     })();
     
+  
+    // --- ADDED FOR v1.8.1 (2-SHIFT SHEET): POLISH LABOR LAW & 2-SHIFT WORKBOOK SCHEMA ---
+    const ECP_2SHIFT_META_SHEET = 'Konfiguracja_2Zmiany';
+    const ECP_2SHIFT_NIGHT_WINDOW = { startMins: 22 * 60, endMins: 6 * 60 }; // art. 151^7 KP (typowo 22:00-06:00)
+
+    function ecp2ShiftComputeNightMins(inMins, outMins) {
+      if (inMins === null || outMins === null) return 0;
+      let start = inMins;
+      let end = outMins;
+      if (end <= start) end += 1440; // przejście przez północ
+      let total = 0;
+      // Sprawdzamy okna nocy [22:00-24:00] oraz [00:00-06:00] (i kolejnej doby)
+      const windows = [
+        [22 * 60, 24 * 60],
+        [24 * 60, 30 * 60]
+      ];
+      for (const [wStart, wEnd] of windows) {
+        const s = Math.max(start, wStart);
+        const e = Math.min(end, wEnd);
+        if (e > s) total += (e - s);
+      }
+      return total;
+    }
+
+    function ecp2ShiftCheckRestGap(prevOutMins, nextInMins, isShiftTransition) {
+      if (prevOutMins === null || nextInMins === null) return { gapMins: null, ok: true, minReqMins: 11 * 60 };
+      let gap = nextInMins - prevOutMins;
+      if (gap < 0) gap += 1440;
+      const minReqMins = isShiftTransition ? 11 * 60 : 11 * 60; // art. 132 KP: min. 11h odpoczynku dobowego
+      return { gapMins: gap, ok: gap >= minReqMins, minReqMins };
+    }
+
+    function ecp2ShiftAttachMetadataToWorkbook(wb, year, cfg) {
+      if (!wb || typeof XLSX === 'undefined') return wb;
+      const sCfg = cfg || (typeof ecp181GetShiftConfig === 'function' ? ecp181GetShiftConfig() : null);
+      const s1 = (sCfg && sCfg.shifts && sCfg.shifts[1]) ? `${sCfg.shifts[1].start}-${sCfg.shifts[1].end}` : '06:00-14:00';
+      const s2 = (sCfg && sCfg.shifts && sCfg.shifts[2]) ? `${sCfg.shifts[2].start}-${sCfg.shifts[2].end}` : '14:00-22:00';
+      const dir = (sCfg && sCfg.rotationDir === 'backward') ? 'Wstecz (II -> I)' : 'Do przodu (I -> II)';
+      const rows = [
+        ['Parametr', 'Wartość'],
+        ['Schema_Wersja', 'ECP_2SHIFT_V1'],
+        ['Tryb_Pracy', '2 zmiany (rotacja cotygodniowa)'],
+        ['Rok', String(year || new Date().getFullYear())],
+        ['Zmiana_I', s1],
+        ['Zmiana_II', s2],
+        ['Kierunek_Rotacji', dir],
+        ['Pora_Nocna_KP', '22:00-06:00 (art. 151^7 KP)'],
+        ['Odpoczynek_Dobowy_KP', 'min. 11h (art. 132 KP)'],
+        ['Odpoczynek_Tygodniowy_KP', 'min. 35h / min. 24h przy zmianie (art. 133 KP)']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      wb.SheetNames = wb.SheetNames.filter((n) => n !== ECP_2SHIFT_META_SHEET);
+      wb.Sheets[ECP_2SHIFT_META_SHEET] = ws;
+      wb.SheetNames.push(ECP_2SHIFT_META_SHEET);
+      return wb;
+    }
+
+    // Hook XLSX.writeFile so every 2-shift workbook export carries non-colliding metadata sheet
+    (function() {
+      if (typeof XLSX !== 'undefined' && typeof XLSX.writeFile === 'function' && !XLSX.writeFile._ecp2ShiftHooked) {
+        const origWriteFile = XLSX.writeFile.bind(XLSX);
+        XLSX.writeFile = function(wb, filename, opts) {
+          try {
+            const yr = (typeof appState !== 'undefined' && appState.year) ? appState.year : new Date().getFullYear();
+            ecp2ShiftAttachMetadataToWorkbook(wb, yr);
+          } catch (e) {}
+          return origWriteFile(wb, filename, opts);
+        };
+        XLSX.writeFile._ecp2ShiftHooked = true;
+      }
+    })();
+
   </script>
 
   <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.8.1) -->
