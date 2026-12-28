@@ -154,7 +154,7 @@
       };
 
       if (!forceChoose && savedMode && map[savedMode]) {
-        window.location.replace('./' + map[savedMode]);
+        window.location.replace(map[savedMode]);
         return;
       }
 
@@ -165,7 +165,7 @@
       try {
         localStorage.setItem('ecp_selected_work_mode', mode);
       } catch (e) {}
-      window.location.replace('./' + targetFile);
+      window.location.replace(targetFile);
     }
 
     if ('serviceWorker' in navigator) {

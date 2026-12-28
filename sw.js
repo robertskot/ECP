@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
+            return caches.match(event.request).then((m) => m || caches.match('./index.html'));
           }
           return new Response('', { status: 504, statusText: 'Offline' });
         });
