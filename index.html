@@ -444,6 +444,26 @@
       overscroll-behavior: contain;
       touch-action: pan-y;
     }
+
+    /* ADDED FOR v1.8.1: SHIFT MODE UI ADAPTATION */
+    .ecp-shift-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .ecp-shift-1 { background: #DBEAFE; color: #1E40AF; }
+    .ecp-shift-2 { background: #FEF3C7; color: #92400E; }
+    .ecp-shift-3 { background: #EDE9FE; color: #5B21B6; }
+    .ecp-single-shift-disabled {
+      opacity: 0.45 !important;
+      pointer-events: none !important;
+      filter: grayscale(0.4);
+    }
 </style>
 </head>
 <body class="pb-24">
@@ -770,6 +790,17 @@
   <div id="moreModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-end justify-center" onclick="if(event.target===this)toggleMoreModal(false)">
     <div class="bg-white w-full max-w-lg rounded-t-3xl shadow-xl">
       <div class="ecp-more-scroll-body space-y-3">
+        <div id="ecp181MenuShiftCard" class="hidden p-3 rounded-2xl bg-[#EEF2FF] border border-[#C7D2FE] space-y-2 mb-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#1E3A8A]">🔄 Aktywny tryb zmianowy</span>
+            <span id="ecp181MenuShiftBadge" class="ecp-shift-badge ecp-shift-1">2 zmiany</span>
+          </div>
+          <div id="ecp181MenuShiftDetails" class="text-[11px] text-[#334155] leading-snug"></div>
+          <button type="button" onclick="ecp181ReopenSetupModal()" class="w-full py-2 px-3 rounded-xl bg-white text-[#1E3A8A] border border-[#C7D2FE] text-[11px] font-bold active:scale-95 transition">
+            Zmień tryb pracy / godziny zmian
+          </button>
+        </div>
+
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
 
@@ -7019,6 +7050,105 @@
     document.addEventListener('DOMContentLoaded', function() {
       ecp181OpenSetupIfNeeded();
       setTimeout(ecp181OpenSetupIfNeeded, 700);
+    });
+
+  
+    // --- ADDED FOR v1.8.1: FULL APP ADAPTATION FOR SHIFT WORK MODE ---
+    function ecp181ReopenSetupModal() {
+      const cfg = ecp181GetShiftConfig();
+      const modeEl = document.getElementById('ecp181ShiftMode');
+      if (modeEl) modeEl.value = cfg.mode || 'none';
+      if (cfg.shifts) {
+        if (document.getElementById('ecp181S1Start')) document.getElementById('ecp181S1Start').value = cfg.shifts[1].start || '06:00';
+        if (document.getElementById('ecp181S1End')) document.getElementById('ecp181S1End').value = cfg.shifts[1].end || '14:00';
+        if (document.getElementById('ecp181S2Start')) document.getElementById('ecp181S2Start').value = cfg.shifts[2].start || '14:00';
+        if (document.getElementById('ecp181S2End')) document.getElementById('ecp181S2End').value = cfg.shifts[2].end || '22:00';
+        if (document.getElementById('ecp181S3Start')) document.getElementById('ecp181S3Start').value = cfg.shifts[3].start || '22:00';
+        if (document.getElementById('ecp181S3End')) document.getElementById('ecp181S3End').value = cfg.shifts[3].end || '06:00';
+      }
+      if (document.getElementById('ecp181StartShift')) document.getElementById('ecp181StartShift').value = String(cfg.anchorShift || 1);
+      if (document.getElementById('ecp181RotationDir')) document.getElementById('ecp181RotationDir').value = cfg.rotationDir || 'forward';
+      ecp181OnModeChange();
+      if (typeof toggleMoreModal === 'function') toggleMoreModal(false);
+      const modal = document.getElementById('ecp181SetupModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function ecp181ApplyShiftModeToApp() {
+      const cfg = ecp181GetShiftConfig();
+      const isShift = cfg && cfg.mode && cfg.mode !== 'none';
+
+      // 1) Menu card visibility & summary
+      const card = document.getElementById('ecp181MenuShiftCard');
+      const badge = document.getElementById('ecp181MenuShiftBadge');
+      const details = document.getElementById('ecp181MenuShiftDetails');
+      if (card) card.classList.toggle('hidden', !isShift);
+      if (isShift) {
+        const modeLabel = cfg.mode === '3shift' ? '3 zmiany' : '2 zmiany';
+        const todayShift = ecp181GetShiftForDate(new Date().toISOString().slice(0, 10));
+        if (badge) {
+          badge.textContent = modeLabel;
+          badge.className = 'ecp-shift-badge ' + (todayShift && todayShift.shiftNum === 3 ? 'ecp-shift-3' : (todayShift && todayShift.shiftNum === 2 ? 'ecp-shift-2' : 'ecp-shift-1'));
+        }
+        if (details) {
+          const s1 = cfg.shifts && cfg.shifts[1] ? `${cfg.shifts[1].start}–${cfg.shifts[1].end}` : '06:00–14:00';
+          const s2 = cfg.shifts && cfg.shifts[2] ? `${cfg.shifts[2].start}–${cfg.shifts[2].end}` : '14:00–22:00';
+          const s3 = cfg.shifts && cfg.shifts[3] ? `${cfg.shifts[3].start}–${cfg.shifts[3].end}` : '22:00–06:00';
+          const dirTxt = cfg.rotationDir === 'backward' ? 'do tyłu' : 'do przodu';
+          details.textContent = (cfg.mode === '3shift'
+            ? `I: ${s1} • II: ${s2} • III: ${s3}`
+            : `I: ${s1} • II: ${s2}`) + ` • Rotacja: co tydzień ${dirTxt}` + (todayShift ? ` • Dziś: ${todayShift.label} (${todayShift.start}–${todayShift.end})` : '');
+        }
+      }
+
+      // 2) Lock single-shift controls in Menu when shift mode is active
+      const singleShiftIds = ['workStartSelect', 'workNormSelect', 'roundingModeSelect', 'roundingStartSelect', 'roundingEndSelect'];
+      singleShiftIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const container = el.closest('div') || el;
+        el.disabled = isShift;
+        container.classList.toggle('ecp-single-shift-disabled', isShift);
+      });
+
+      // 3) Update workbook title/filename badge in header if present
+      if (isShift && typeof appState !== 'undefined') {
+        appState.shiftMode = cfg.mode;
+        appState.roundingMode = 'off';
+        if (appState.fileName && !appState.fileName.includes('zmianowa')) {
+          appState.fileName = `EwidencjaCzasuPracy_zmianowa_${appState.year || new Date().getFullYear()}.xlsx`;
+        }
+      }
+    }
+
+    // Hook ecp181ConfirmInitialSetup to immediately apply full UI adaptation
+    (function() {
+      const origConfirm = window.ecp181ConfirmInitialSetup;
+      if (typeof origConfirm === 'function' && !origConfirm._ecpAdaptHooked) {
+        const wrapped = function() {
+          const res = origConfirm.apply(this, arguments);
+          ecp181ApplyShiftModeToApp();
+          return res;
+        };
+        wrapped._ecpAdaptHooked = true;
+        window.ecp181ConfirmInitialSetup = wrapped;
+      }
+    })();
+
+    // Hook toggleMoreModal so Menu always reflects current shift mode
+    document.addEventListener('DOMContentLoaded', function() {
+      ecp181ApplyShiftModeToApp();
+      setTimeout(ecp181ApplyShiftModeToApp, 800);
+      const origToggle = window.toggleMoreModal;
+      if (typeof origToggle === 'function' && !origToggle._ecpShiftMenuHooked) {
+        const wrapped = function(show) {
+          const res = origToggle.apply(this, arguments);
+          if (show) ecp181ApplyShiftModeToApp();
+          return res;
+        };
+        wrapped._ecpShiftMenuHooked = true;
+        window.toggleMoreModal = wrapped;
+      }
     });
 
   </script>
