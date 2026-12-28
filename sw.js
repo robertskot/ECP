@@ -1,7 +1,10 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1-8-1-offline';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v1-8-1-mp-offline';
 const ASSETS = [
   './',
   './index.html',
+  './jednozmianowa.html',
+  './dwuzmianowa.html',
+  './trzyzmianowa.html',
   './android-file-helper.js',
   './manifest.json',
   './icon-192.png',
