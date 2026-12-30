@@ -1630,7 +1630,8 @@
       const effectiveWorkDaysCount = Math.max(0, workDaysCount - satHolidayOff);
       const nominalMins = effectiveWorkDaysCount * sched.dailyNormMins; // R6 (art. 130 § 2 KP: obniża wymiar dni roboczych i nominał)
       const excusedDays = vacRegular + vacOnDemand + childCare + forceMajeure + unpaidLeave + sickLeaveL4 + sickLeaveChildL4;
-      const requiredNominalMins = nominalMins - excusedDays * sched.dailyNormMins;
+      // Do odrobienia oraz bilans liczone są względem nominału z dni roboczych (bez traktowania "Dzień wolny za święto w sobotę" jak płatnego urlopu)
+      const requiredNominalMins = (workDaysCount - excusedDays) * sched.dailyNormMins;
       const monthToMakeUpMins = Math.max(0, requiredNominalMins - totalWorkedMins); // R10
       const monthBalanceMins = totalWorkedMins - requiredNominalMins; // R11
 
