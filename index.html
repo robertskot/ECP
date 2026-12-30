@@ -552,7 +552,6 @@
                 <th class="text-right">Praca rob.</th>
                 <th class="text-right">Weekendy</th>
                 <th class="text-right">Łącznie</th>
-                <th class="text-right">Do odrob.</th>
                 <th class="text-right">Bilans</th>
                 <th class="text-right">Urlop wyp.</th>
                 <th class="text-right">Na żąd.</th>
@@ -1787,7 +1786,6 @@
             <td class="text-right">${minsToHHMM(s.workedWorkdaysMins)}</td>
             <td class="text-right">${minsToHHMM(s.workedWeekendMins)}</td>
             <td class="text-right font-semibold">${minsToHHMM(s.totalWorkedMins)}</td>
-            <td class="text-right text-rose-600">${minsToHHMM(s.monthToMakeUpMins)}</td>
             <td class="text-right ${balColor}">${minsToHHMM(s.monthBalanceMins, true)}</td>
             <td class="text-right">${s.vacRegular}</td>
             <td class="text-right">${s.vacOnDemand}</td>
@@ -1812,10 +1810,6 @@
         <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
           <div class="text-[11px] text-[#444746]">Łącznie praca</div>
           <div class="text-sm font-bold text-[#0B57D0] mt-0.5">${minsToHHMM(totWorked)}</div>
-        </div>
-        <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
-          <div class="text-[11px] text-[#444746]">Do odrobienia</div>
-          <div class="text-sm font-bold text-rose-600 mt-0.5">${minsToHHMM(totMakeUp)}</div>
         </div>
         <div class="p-3 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
           <div class="text-[11px] text-[#444746]">Bilans roczny</div>
@@ -1860,7 +1854,6 @@
           <td class="text-right">${minsToHHMM(totWorkRob)}</td>
           <td class="text-right">${minsToHHMM(totWeekend)}</td>
           <td class="text-right">${minsToHHMM(totWorked)}</td>
-          <td class="text-right text-rose-700">${minsToHHMM(totMakeUp)}</td>
           <td class="text-right">${minsToHHMM(totBalance, true)}</td>
           <td class="text-right">${totVacReg}</td>
           <td class="text-right">${totVacDemand}</td>
