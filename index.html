@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.8.1" />
+  <meta name="app-version" content="1.8.2" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -284,7 +284,7 @@
       object-fit: contain;
     }
   
-    /* ADDED FOR v1.8.1: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
+    /* ADDED FOR v1.8.2: STICKY SUB-TABS BAR RIGHT UNDER MONTH TABS & +20% FONT SIZE */
     #subTabsBar {
       position: sticky;
       top: var(--ecp-header-h, 106px);
@@ -299,7 +299,7 @@
       line-height: 1.25rem !important;
     }
 
-    /* ADDED FOR v1.8.1: +20% FONT SIZE IN "DNI (KARTY)" WITHOUT ALTERING BOX/TABLE DIMENSIONS */
+    /* ADDED FOR v1.8.2: +20% FONT SIZE IN "DNI (KARTY)" WITHOUT ALTERING BOX/TABLE DIMENSIONS */
     #cardsSubView span,
     #cardsSubView label,
     #cardsSubView button,
@@ -314,7 +314,7 @@
       font-size: 12px;
     }
 
-    /* ADDED FOR v1.8.1: BOTTOM BAR BUTTON HEIGHT -40% (40px), LABELS & ICONS 24px, BOLD, "DZIŚ" 3x WIDER */
+    /* ADDED FOR v1.8.2: BOTTOM BAR BUTTON HEIGHT -40% (40px), LABELS & ICONS 24px, BOLD, "DZIŚ" 3x WIDER */
     nav .ecp172-nav-btn,
     button.ecp172-nav-btn {
       font-weight: 900 !important;
@@ -336,7 +336,7 @@
       min-width: 0;
     }
 
-    /* ADDED FOR v1.8.1: +20% FONT SIZE IN ENTIRE "MENU" (#moreModal) */
+    /* ADDED FOR v1.8.2: +20% FONT SIZE IN ENTIRE "MENU" (#moreModal) */
     #moreModal h3,
     #moreModal h4,
     #moreModal div,
@@ -355,7 +355,7 @@
     #moreModal .text-sm { font-size: 16.8px !important; }
     #moreModal .text-base { font-size: 19.2px !important; }
 
-    /* ADDED FOR v1.8.1: BLINKING SAVE ICON ON FIRST RUN & AFTER NEW REPORT */
+    /* ADDED FOR v1.8.2: BLINKING SAVE ICON ON FIRST RUN & AFTER NEW REPORT */
     @keyframes ecpSaveBlink {
       0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
       50% { opacity: 0.35; transform: scale(1.06); box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
@@ -367,7 +367,7 @@
       border-color: #991B1B !important;
     }
 
-    /* ADDED FOR v1.8.1-v5: LIGHT PINK SAVE BUTTON IN LIGHT MODE + STICKY BOTTOM BAR IN #moreModal */
+    /* ADDED FOR v1.8.2-v5: LIGHT PINK SAVE BUTTON IN LIGHT MODE + STICKY BOTTOM BAR IN #moreModal */
     #saveBtn:not(.ecp-save-blink) {
       background-color: #FEE2E2 !important;
       color: #991B1B !important;
@@ -400,7 +400,7 @@
       color: #FFFFFF !important;
     }
 
-    /* ADDED FOR v1.8.1-v6: FIXED/PINNED FOOTER IN #moreModal ABOVE BOTTOM NAV BAR */
+    /* ADDED FOR v1.8.2-v6: FIXED/PINNED FOOTER IN #moreModal ABOVE BOTTOM NAV BAR */
     #moreModal {
       padding-bottom: 68px !important;
     }
@@ -429,7 +429,7 @@
       border-top-color: #334155 !important;
     }
 
-    /* ADDED FOR v1.8.1: LOCK BACKGROUND SCROLL WHEN #moreModal IS OPEN */
+    /* ADDED FOR v1.8.2: LOCK BACKGROUND SCROLL WHEN #moreModal IS OPEN */
     html.ecp-more-open,
     body.ecp-more-open {
       overflow: hidden !important;
@@ -586,7 +586,7 @@
         </div>
       </div>
 
-      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.8.1) -->
+      <!-- MAIL SEND CARD FOR ANNUAL REPORT (ADDED FOR v1.8.2) -->
       <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
         <button type="button" onclick="ecp163OpenAnnualMailChoice()" class="w-full py-2.5 px-3 rounded-xl bg-[#041E49] text-white text-xs font-bold text-center active:scale-95 transition">
           📧 Wyślij raport roczny e-mailem
@@ -677,7 +677,7 @@
           </div>
         </div>
 
-        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.8.1) -->
+        <!-- MAIL SEND CARD FOR MONTH / AFTER-16 REPORT (ADDED FOR v1.8.2) -->
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
@@ -773,7 +773,7 @@
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
 
-      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.8.1) -->
+      <!-- WORK REMINDERS & BACKGROUND / BATTERY SETTINGS CARD (v1.8.2) -->
       <div id="workRemindersSettingsCard" class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -826,7 +826,7 @@
       
 </div>
 
-      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.8.1 MAIL EXTENSION) -->
+      <!-- MAIL RECIPIENT SETTING CARD (ADDED FOR v1.8.2 MAIL EXTENSION) -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2">
         <div>
           <label for="moreMailRecipientInput" class="block text-xs font-bold text-[#041E49]">✉️ Adres e-mail do wysyłki raportów</label>
@@ -975,7 +975,7 @@
       <div class="ecp-more-sticky-footer space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="text-[11px] text-[#444746]">
-            Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.8.1</strong>
+            Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.8.2</strong>
           </div>
           <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
             🔄 Sprawdź aktualizacje
@@ -997,7 +997,7 @@
   <div id="helpModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4" onclick="if(event.target===this)closeHelpModal()">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-xl max-h-[85vh] overflow-y-auto text-[#1F1F1F]">
       <div class="flex items-center justify-between gap-2">
-        <h3 class="text-base font-bold text-[#041E49]">Pomoc i przewodnik ECP (v1.8.1)</h3>
+        <h3 class="text-base font-bold text-[#041E49]">Pomoc i przewodnik ECP (v1.8.2)</h3>
         <button onclick="closeHelpModal()" class="w-8 h-8 rounded-full bg-[#F1F5F9] text-[#041E49] text-sm font-bold flex items-center justify-center">✕</button>
       </div>
 
@@ -1043,7 +1043,7 @@
   </div>
 
   
-  <!-- SAVE REQUIRED POPUP NOTICE (v1.8.1-v7) -->
+  <!-- SAVE REQUIRED POPUP NOTICE (v1.8.2-v7) -->
   <div id="ecpSaveRequiredModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this)ecpCloseSaveRequiredNotice()">
     <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3 shadow-2xl border border-red-200 text-[#1F1F1F]">
       <div class="flex items-center gap-2">
@@ -1507,7 +1507,7 @@
       }
 
       let overtimeOrWeekendMins = 0; // M
-      if (row.dayType === 'Roboczy') {
+      if (row.dayType === 'Roboczy' && row.status !== 'Urlop wypoczynkowy') {
         overtimeOrWeekendMins = Math.max(0, workMins - sched.dailyNormMins);
       } else {
         overtimeOrWeekendMins = workMins;
@@ -3367,7 +3367,7 @@
             { f: fOut },
             { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND(((J${rNum}-I${rNum})-IF(P${rNum}="Wyjście prywatne",S${rNum},0))*1440,0)/1440))` },
             { f: `IF(AND(C${rNum}="Roboczy",D${rNum}="Praca"),MAX(0,TIME(${sched.dailyHours},0,0)-K${rNum}),0)` },
-            { f: `IF(C${rNum}="Roboczy",MAX(0,K${rNum}-TIME(${sched.dailyHours},0,0)),K${rNum})` },
+            { f: `IF(AND(C${rNum}="Roboczy",D${rNum}<>"Urlop wypoczynkowy"),MAX(0,K${rNum}-TIME(${sched.dailyHours},0,0)),K${rNum})` },
             cleanNotes,
             { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-MAX(I${rNum},TIME(${sched.endHour},0,0)))*1440,0)/1440))` },
             oType,
@@ -5373,12 +5373,12 @@
       try { ecpUpdateSaveBlink(); } catch (e) {}
     }
 
-    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.8.1) ---
-    const APP_VERSION = '1.8.1';
+    // --- APP UPDATE CHECKER & APK DOWNLOADER (v1.8.2) ---
+    const APP_VERSION = '1.8.2';
     const RELEASE_TAG_URL = 'https://github.com/robertskot/ECP/releases';
     const RELEASE_API_URL = 'https://api.github.com/repos/robertskot/ECP/releases/latest';
-    const TARGET_RELEASE_VERSION = '1.8.1';
-    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.8.1.apk';
+    const TARGET_RELEASE_VERSION = '1.8.2';
+    const EXPECTED_APK_NAME = 'EwidencjaCzasuPracy-v1.8.2.apk';
     let availableUpdateInfo = null;
 
     function parseVersionParts(verStr) {
@@ -5728,7 +5728,7 @@
       setTimeout(hideSplash, 2500);
     })();
   
-    // --- ADDED FOR v1.8.1: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
+    // --- ADDED FOR v1.8.2: MAIL REPORTS (PER-MONTH STATUS, WYKAZ SEND, UPDATED BODY) ---
     const ECP_163_MAIL_TO_KEY = 'ecp_163_mail_recipient';
     const ECP_163_CLOSED_MONTHS_KEY = 'ecp_163_closed_months';
     let ecp163PendingMail = null;
@@ -6022,7 +6022,7 @@
       setTimeout(ecp163RefreshStatusBadge, 120);
     });
 
-    // --- ADDED FOR v1.8.1: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
+    // --- ADDED FOR v1.8.2: AUTOMATIC DATA & CACHE REFRESH ON FIRST OPEN AFTER UPDATE ---
     (async function ecp166PostUpdateRefresh() {
       const VER_KEY = 'ecp_last_launched_app_version';
       try {
@@ -6077,7 +6077,7 @@
       } catch (e) {}
     })();
 
-    // --- ADDED FOR v1.8.1: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
+    // --- ADDED FOR v1.8.2: AUTO-CHECK ON FIRST OPEN & REFRESH CACHE IF NEWER VERSION EXISTS ---
     (async function ecp169AutoCheckAndRefreshCacheOnOpen() {
       const SESSION_CHECK_KEY = 'ecp_169_checked_on_open';
       const RELOADED_VER_KEY = 'ecp_169_auto_reloaded_ver';
@@ -6180,7 +6180,7 @@
     window.addEventListener('resize', ecp170SyncHeaderOffset);
     document.addEventListener('DOMContentLoaded', () => setTimeout(ecp170SyncHeaderOffset, 80));
 
-    // --- ADDED FOR v1.8.1: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
+    // --- ADDED FOR v1.8.2: WORK SHIFT REMINDERS, BACKGROUND SCHEDULE & BATTERY / NOTIFICATION SETTINGS ---
     const ECP_171_REMINDER_CFG_KEY = 'ecp_171_reminders_cfg_v1';
     const ECP_171_SENT_LOG_KEY = 'ecp_171_reminders_sent_v1';
 
@@ -6358,7 +6358,7 @@
     }
 
 
-    // --- ADDED FOR v1.8.1: PRE-SEND WIDGET/NATIVE NOTIFICATION DEDUP GUARD ---
+    // --- ADDED FOR v1.8.2: PRE-SEND WIDGET/NATIVE NOTIFICATION DEDUP GUARD ---
     function ecp179ReadWidgetDayTimes(dateStr) {
       let hasIn = false;
       let hasOut = false;
@@ -6395,7 +6395,7 @@
     }
 
     async function ecp171EvaluateNow(allowToastFallback = false) {
-      // Wariant A (v1.8.1): Powiadomienia o braku wejścia/wyjścia i nowym roku wysyła
+      // Wariant A (v1.8.2): Powiadomienia o braku wejścia/wyjścia i nowym roku wysyła
       // wyłącznie natywny mechanizm / usługa w tle (niezależnie od widżetu i stanu otwarcia aplikacji).
       // W aplikacji synchronizujemy jedynie rejestr wysłanych kluczy, aby uniknąć duplikatów.
       const cfg = ecp171GetReminderCfg();
@@ -6512,7 +6512,7 @@
       window.addEventListener('load', applyNavScale);
     })();
 
-    // --- ADDED FOR v1.8.1: SAVE REQUIRED BLINK CONTROLLER ---
+    // --- ADDED FOR v1.8.2: SAVE REQUIRED BLINK CONTROLLER ---
     (function() {
       const FIRST_RUN_KEY = 'ecp_v177_first_run_save_pending';
       const REPORT_KEY = 'ecp_v177_report_save_pending';
@@ -6689,7 +6689,7 @@
     })();
 
   
-    // --- ADDED FOR v1.8.1: LOCK MAIN WINDOW SCROLL WHILE #moreModal IS OPEN ---
+    // --- ADDED FOR v1.8.2: LOCK MAIN WINDOW SCROLL WHILE #moreModal IS OPEN ---
     (function() {
       let savedScrollY = 0;
       let isLocked = false;
@@ -6748,7 +6748,7 @@
 
   </script>
 
-  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.8.1) -->
+  <!-- FORMAT CHOICE MODAL FOR MAIL SENDING (ADDED FOR v1.8.2) -->
   <div id="ecp163MailFormatModal" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4" onclick="if(event.target===this)ecp163CloseMailModal()">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl border border-[#DCE3F0]">
       <div class="text-sm font-bold text-[#041E49]">Wybierz format załącznika</div>
